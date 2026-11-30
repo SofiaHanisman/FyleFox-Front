@@ -3,10 +3,17 @@ import { Box, Button, Paper, Stack, Typography } from '@mui/material'
 
 import { Logo } from '../features/auth/components/AuthLayout'
 import { useCurrentUser, useLogout } from '../features/auth/hooks'
+import { HomeownerHomePage } from '../features/homeowner/pages/HomeownerHomePage'
 import { tokens } from '../theme'
 
-/** Placeholder signed-in page until the real dashboard is built. */
+/** Sends each account type to its own home page. */
 export function HomePage() {
+  const { data: user } = useCurrentUser()
+  return user?.account_type === 'homeowner' ? <HomeownerHomePage /> : <LandlordHomePlaceholder />
+}
+
+/** Placeholder until the landlord dashboard is built. */
+function LandlordHomePlaceholder() {
   const { data: user } = useCurrentUser()
   const logoutMutation = useLogout()
   const navigate = useNavigate()
