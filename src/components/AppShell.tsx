@@ -23,7 +23,7 @@ const DRAWER_WIDTH = 264
 const MOBILE_BAR_HEIGHT = 64
 
 const NAV = [
-  { to: '/', label: 'Overview', end: true },
+  { to: '/overview', label: 'Overview', end: true },
   { to: '/messages', label: 'Messages', badge: 'messages' as const },
   { to: '/quotes', label: 'Quotes & comparison' },
   { to: '/documents', label: 'Documents' },

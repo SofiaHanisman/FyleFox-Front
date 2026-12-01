@@ -7,6 +7,13 @@ export interface User {
   email: string
   full_name: string | null
   phone: string | null
+  location_city: string | null
+  location_postcode: string | null
+  location_country: string | null
+  business_name: string | null
+  company_registration_number: string | null
+  vat_number: string | null
+  properties_managed: number | null
   account_type: AccountType
   created_at: string
 }
@@ -21,6 +28,14 @@ export interface RegisterInput {
   email: string
   password: string
   account_type: AccountType
+  phone?: string
+  location_city?: string
+  location_postcode?: string
+  location_country?: string
+  business_name?: string
+  company_registration_number?: string
+  vat_number?: string
+  properties_managed?: number
 }
 
 export async function login(input: LoginInput): Promise<User> {

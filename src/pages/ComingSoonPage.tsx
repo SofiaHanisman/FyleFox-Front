@@ -14,9 +14,9 @@ export function ComingSoonPage() {
           <FoxLogo size={56} />
           <Typography variant="h1">Coming soon</Typography>
           <Typography sx={{ color: tokens.muted, maxWidth: 420 }}>
-            We’re still building this part of the app. Your project overview has everything you need for now.
+            We’re still building this part of the app. Your overview has everything you need for now.
           </Typography>
-          <Button component={RouterLink} to="/" variant="contained">
+          <Button component={RouterLink} to="/overview" variant="contained">
             Back to overview
           </Button>
         </Stack>

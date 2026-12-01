@@ -4,7 +4,9 @@ import { GuestOnly, RequireAuth } from './features/auth/components/RouteGuards'
 import { LoginPage } from './features/auth/pages/LoginPage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
 import { ComingSoonPage } from './pages/ComingSoonPage'
-import { HomePage } from './pages/HomePage'
+import { HomePage, OverviewPage } from './pages/HomePage'
+import { PricingPage } from './pages/PricingPage'
+import { FreeSummaryPage } from './pages/FreeSummaryPage'
 
 function App() {
   return (
@@ -13,9 +15,12 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/free-summary" element={<FreeSummaryPage />} />
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<HomePage />} />
-        {['/messages', '/quotes', '/documents', '/reminders', '/projects/new', '/plans'].map((path) => (
+        <Route path="/overview" element={<OverviewPage />} />
+        {['/messages', '/quotes', '/documents', '/reminders', '/projects/new', '/plans', '/properties', '/traders', '/compliance', '/tax'].map((path) => (
           <Route key={path} path={path} element={<ComingSoonPage />} />
         ))}
       </Route>
