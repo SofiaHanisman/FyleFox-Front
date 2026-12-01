@@ -1,7 +1,23 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Link as RouterLink } from 'react-router'
 import { Alert, Box, Button, Container, IconButton, Paper, Stack, Typography } from '@mui/material'
-import { ArrowLeft, ArrowRight, Camera, FileText, Image, Lock, Mail, Plus, Trash2, Upload } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  CircleHelp,
+  ClipboardCheck,
+  Columns3,
+  FileText,
+  HandCoins,
+  Image,
+  Lock,
+  Mail,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 
 import { Logo } from '../features/auth/components/AuthLayout'
 import { tokens } from '../theme'
@@ -10,13 +26,62 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024
 
 const steps = ['Drop in quotes', 'Free summary', 'Take action']
 
-const SUMMARY_ROWS = [
-  { label: 'Quoted total', values: ['£[x]', '£[x]', '£[x]'] },
-  { label: 'Price check', values: ['Within typical range', 'Looks low — items may be missing', 'Within typical range'] },
-  { label: 'Scope coverage', values: ['Included', 'Not mentioned', 'Included'] },
-  { label: 'Warranty', values: ['[x] years', '[x] years', 'Not stated'] },
-  { label: 'Deposit required', values: ['[25]%', '[50]% — higher than usual', '[30]%'] },
-] as const
+const cardShadow = '0 24px 60px rgba(89, 54, 25, 0.08)'
+
+type SummaryCell = { text: string; strong?: string; flag?: boolean; muted?: boolean }
+
+// Placeholder values until quote parsing is connected. Cycled per uploaded quote.
+const SUMMARY_ROWS: { label: string; values: SummaryCell[] }[] = [
+  { label: 'Quoted total', values: [{ text: '£[x]' }, { text: '£[x]' }, { text: '£[x]' }] },
+  { label: 'UK price check', values: [{ text: 'Within typical range' }, { strong: 'Looks low', text: ' — items may be missing' }, { text: 'Within typical range' }] },
+  { label: 'Removal & disposal', values: [{ text: 'Included' }, { text: 'Missing', flag: true }, { text: 'Included' }] },
+  { label: 'Materials & parts', values: [{ text: 'Included' }, { text: 'Not mentioned', flag: true }, { text: 'Included' }] },
+  { label: 'Warranty', values: [{ text: '[x] years' }, { text: '[x] years' }, { text: 'Not stated', flag: true }] },
+  { label: 'Deposit', values: [{ text: '[25%]' }, { strong: '[50%]', text: ' — higher than usual' }, { text: '[30%]' }] },
+  { label: 'Things to ask', values: [{ text: '1' }, { text: '3' }, { text: '2' }] },
+  { label: 'Trader checks', values: [{ text: 'Gas Safe · Companies House · trade body — in Quote Check', muted: true }] },
+]
+
+const LOCKED_ROWS = ['Labour (hours × rate)', 'Fixtures & fittings', 'Making good & clear-up']
+
+const MARKER_POSITIONS = [52, 30, 60, 41, 70]
+
+const TOOLS = [
+  { title: 'Ask for clarification', desc: 'Tick the questions, we write the message and send it from here.', Icon: CircleHelp },
+  { title: 'Negotiate a better price', desc: 'A plan backed by the UK price check, plus a ready message.', Icon: HandCoins },
+  { title: 'Compare line by line', desc: 'Every item side by side, with typical UK prices.', Icon: Columns3 },
+  { title: 'Check the traders', desc: 'Gas Safe, Companies House, trade bodies and quote details.', Icon: ShieldCheck },
+]
+
+const EXTRAS = [
+  { title: 'Unlimited re-checks', desc: 'Add another quote or a revised one — free' },
+  { title: 'Replies read for you', desc: 'We check traders actually answered' },
+  { title: 'Before-you-sign pack', desc: 'Agreed scope, payment plan, terms checklist' },
+  { title: 'Money-back promise', desc: 'Nothing worth asking or saving? Full refund' },
+]
+
+const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`
+
+const quoteLetter = (index: number) => String.fromCharCode(65 + (index % 26))
+
+function SummaryValue({ cell }: { cell: SummaryCell }) {
+  if (cell.flag) {
+    return (
+      <Box
+        component="span"
+        sx={{ display: 'inline-block', fontWeight: 650, fontSize: 13, color: tokens.orangeDark, bgcolor: tokens.cream, border: `1.5px dashed ${tokens.orange}`, borderRadius: '6px', px: 1, py: 0.25 }}
+      >
+        {cell.text}
+      </Box>
+    )
+  }
+  return (
+    <Box component="span" sx={{ color: cell.muted ? tokens.muted : 'inherit', fontSize: cell.muted ? 13 : 'inherit' }}>
+      {cell.strong && <Box component="strong" sx={{ color: tokens.ink }}>{cell.strong}</Box>}
+      {cell.text}
+    </Box>
+  )
+}
 
 function formatFileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -106,7 +171,7 @@ export function FreeSummaryPage() {
           py: { xs: 3, sm: 4, md: 6 },
         }}
       >
-        <Box sx={{ width: '100%', maxWidth: 880, mx: 'auto' }}>
+        <Box sx={{ width: '100%', maxWidth: phase === 'upload' ? 880 : 960, mx: 'auto' }}>
           <Box
             component="ol"
             aria-label="Quote review steps"
@@ -156,6 +221,7 @@ export function FreeSummaryPage() {
             ))}
           </Box>
 
+          {phase === 'upload' && (
           <Paper
             component="section"
             variant="outlined"
@@ -309,117 +375,241 @@ export function FreeSummaryPage() {
               </Stack>
                 </>
               )}
+            </Stack>
+          </Paper>
+          )}
 
-              {phase === 'summary' && (
-                <>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'flex-start' }, justifyContent: 'space-between', gap: 1.5 }}>
-                    <Stack spacing={0.5}>
-                      <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                        Free summary
-                      </Typography>
-                      <Typography component="h1" sx={{ fontSize: { xs: 20, sm: 24 }, lineHeight: 1.2, fontWeight: 750 }}>
-                        {files.length} {files.length === 1 ? 'quote' : 'quotes'} at a glance
-                      </Typography>
-                    </Stack>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<Plus size={15} />}
-                      onClick={() => setPhase('upload')}
-                      sx={{ minHeight: 36, flexShrink: 0 }}
-                    >
-                      Add another quote
-                    </Button>
+          {phase === 'summary' && (
+            <Stack spacing={{ xs: 2.5, md: 3 }}>
+              {/* Free summary table */}
+              <Paper
+                component="section"
+                variant="outlined"
+                aria-labelledby="free-summary-title"
+                sx={{ borderRadius: '16px', borderWidth: 2, borderColor: tokens.orange, overflow: 'hidden', boxShadow: cardShadow }}
+              >
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  sx={{ alignItems: { sm: 'flex-end' }, justifyContent: 'space-between', gap: 1.5, p: { xs: 2, sm: 3 }, pb: { xs: 1.5, sm: 2 } }}
+                >
+                  <Stack spacing={0.5}>
+                    <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                      Free summary · [Job type] · [Region]
+                    </Typography>
+                    <Typography id="free-summary-title" component="h1" sx={{ fontSize: { xs: 22, sm: 26 }, lineHeight: 1.2, fontWeight: 750 }}>
+                      {files.length} {files.length === 1 ? 'quote' : 'quotes'} at a glance
+                    </Typography>
                   </Stack>
+                  <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => setPhase('upload')} sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'auto' } }}>
+                    Add another quote
+                  </Button>
+                </Stack>
 
-                  <Box sx={{ overflowX: 'auto', border: `1px solid ${tokens.border}`, borderRadius: '10px' }}>
-                    <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', minWidth: 480 }}>
-                      <Box component="thead">
-                        <Box component="tr">
-                          <Box component="th" sx={{ textAlign: 'left', p: 1.25, fontSize: 12, fontWeight: 750, bgcolor: '#F8F1E8', borderBottom: `1px solid ${tokens.border}` }} />
-                          {files.map((file) => (
-                            <Box
-                              component="th"
-                              key={`head-${file.name}:${file.size}:${file.lastModified}`}
-                              sx={{ textAlign: 'left', p: 1.25, fontSize: 12.5, fontWeight: 750, bgcolor: '#F8F1E8', borderBottom: `1px solid ${tokens.border}`, overflowWrap: 'anywhere' }}
-                            >
-                              {file.name}
-                            </Box>
-                          ))}
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Box component="table" sx={{ width: '100%', minWidth: 560, borderCollapse: 'collapse', fontSize: 14.5 }}>
+                    <Box component="thead">
+                      <Box component="tr" sx={{ bgcolor: tokens.cream }}>
+                        <Box component="th" scope="col" sx={{ width: '30%', p: '12px 24px', borderTop: `1px solid ${tokens.border}`, borderBottom: `1px solid ${tokens.border}` }}>
+                          <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Check</Box>
                         </Box>
-                      </Box>
-                      <Box component="tbody">
-                        {SUMMARY_ROWS.map((row, rowIndex) => (
-                          <Box component="tr" key={row.label}>
-                            <Box component="td" sx={{ p: 1.25, fontSize: 12.5, fontWeight: 700, color: tokens.body, borderBottom: rowIndex < SUMMARY_ROWS.length - 1 ? '1px solid #F0ECE5' : 'none', whiteSpace: 'nowrap' }}>
-                              {row.label}
-                            </Box>
-                            {files.map((file, fileIndex) => (
-                              <Box
-                                component="td"
-                                key={`${row.label}-${file.name}:${file.size}:${file.lastModified}`}
-                                sx={{ p: 1.25, fontSize: 12.5, color: tokens.body, borderBottom: rowIndex < SUMMARY_ROWS.length - 1 ? '1px solid #F0ECE5' : 'none' }}
-                              >
-                                {row.values[fileIndex % row.values.length]}
-                              </Box>
-                            ))}
+                        {files.map((file, fileIndex) => (
+                          <Box
+                            component="th"
+                            scope="col"
+                            key={`head-${fileKey(file)}`}
+                            sx={{ textAlign: 'left', p: '12px 16px', borderTop: `1px solid ${tokens.border}`, borderBottom: `1px solid ${tokens.border}`, verticalAlign: 'bottom' }}
+                          >
+                            <Typography component="span" sx={{ display: 'block', fontSize: 14.5, fontWeight: 750 }}>Quote {quoteLetter(fileIndex)}</Typography>
+                            <Typography component="span" sx={{ display: 'block', color: tokens.muted, fontSize: 11.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{file.name}</Typography>
                           </Box>
                         ))}
                       </Box>
                     </Box>
+                    <Box component="tbody">
+                      {SUMMARY_ROWS.map((row) => (
+                        <Box component="tr" key={row.label} sx={{ '& > *': { borderTop: '1px solid #F3E8DA' } }}>
+                          <Box component="th" scope="row" sx={{ textAlign: 'left', p: '13px 24px', fontWeight: 650, color: tokens.ink }}>
+                            {row.label}
+                          </Box>
+                          {files.map((file, fileIndex) => (
+                            <Box component="td" key={`${row.label}-${fileKey(file)}`} sx={{ p: '13px 16px', color: tokens.body, verticalAlign: 'top' }}>
+                              <SummaryValue cell={row.values[fileIndex % row.values.length]} />
+                            </Box>
+                          ))}
+                        </Box>
+                      ))}
+                    </Box>
                   </Box>
+                </Box>
 
-                  <Alert severity="info" sx={{ py: 0 }}>
-                    This is a placeholder summary — quote parsing is not connected yet. Figures shown are illustrative only.
-                  </Alert>
+                {/* Locked line items teaser */}
+                <Box sx={{ position: 'relative', borderTop: '1px solid #F3E8DA' }}>
+                  <Box aria-hidden="true" sx={{ opacity: 0.35, filter: 'blur(1.5px)', pb: 1, userSelect: 'none' }}>
+                    {LOCKED_ROWS.map((label) => (
+                      <Stack key={label} direction="row" sx={{ gap: 2, px: 3, py: 1.5, borderBottom: '1px solid #F3E8DA', fontSize: 14 }}>
+                        <Box sx={{ flex: '0 0 30%' }}>{label}</Box>
+                        {files.map((file) => <Box key={`${label}-${fileKey(file)}`} sx={{ flex: 1 }}>£[x]</Box>)}
+                      </Stack>
+                    ))}
+                  </Box>
+                  <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
+                    <Stack
+                      direction="row"
+                      spacing={1}
+                      sx={{ alignItems: 'center', bgcolor: tokens.white, border: `1.5px solid ${tokens.orange}`, borderRadius: '999px', px: 2, py: 1, boxShadow: '0 6px 18px rgba(89, 54, 25, 0.12)' }}
+                    >
+                      <Lock size={15} color={tokens.orangeDark} aria-hidden="true" />
+                      <Typography sx={{ fontSize: 13.5, fontWeight: 650, color: tokens.ink }}>
+                        + [11] more line items with typical UK prices — in the Quote Report
+                      </Typography>
+                    </Stack>
+                  </Box>
+                </Box>
+              </Paper>
 
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      flexDirection: { xs: 'column', sm: 'row' },
-                      alignItems: { sm: 'center' },
-                      justifyContent: 'space-between',
-                      gap: 1.5,
-                      p: { xs: 1.75, sm: 2 },
-                      borderRadius: '12px',
-                      border: `1px solid ${tokens.border}`,
-                      bgcolor: tokens.orangeSoft,
-                    }}
-                  >
-                    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-                      <Box sx={{ width: 40, height: 40, borderRadius: '50%', bgcolor: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Lock size={19} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
+              {/* UK price check */}
+              <Paper component="section" variant="outlined" aria-labelledby="price-check-title" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
+                <Stack spacing={1.5}>
+                  <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'baseline', justifyContent: 'space-between' }}>
+                    <Typography id="price-check-title" component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>UK price check</Typography>
+                    <Typography sx={{ color: tokens.muted, fontSize: 13 }}>Updated [quarter]</Typography>
+                  </Stack>
+                  <Box sx={{ position: 'relative', height: 48 }}>
+                    <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: 22, height: 8, borderRadius: 4, bgcolor: '#F3E8DA' }} />
+                    <Box aria-hidden="true" sx={{ position: 'absolute', left: '25%', width: '40%', top: 22, height: 8, borderRadius: 4, bgcolor: tokens.orangeBright, opacity: 0.55 }} />
+                    {files.map((file, fileIndex) => (
+                      <Stack
+                        key={`marker-${fileKey(file)}`}
+                        aria-label={`Quote ${quoteLetter(fileIndex)} position (illustrative)`}
+                        sx={{ position: 'absolute', top: 0, left: `${MARKER_POSITIONS[fileIndex % MARKER_POSITIONS.length]}%`, transform: 'translateX(-50%)', alignItems: 'center' }}
+                      >
+                        <Typography component="span" sx={{ fontSize: 12, fontWeight: 800, color: tokens.orangeDark, lineHeight: 1.4 }}>{quoteLetter(fileIndex)}</Typography>
+                        <Box component="span" aria-hidden="true" sx={{ width: 2, height: 28, bgcolor: tokens.ink, borderRadius: 1 }} />
+                      </Stack>
+                    ))}
+                  </Box>
+                  <Stack direction="row" sx={{ justifyContent: 'space-between', color: tokens.muted, fontSize: 13, gap: 1 }}>
+                    <span>£[low]</span>
+                    <Box component="span" sx={{ color: tokens.body, fontWeight: 600 }}>Typical range £[a]–£[b]</Box>
+                    <span>£[high]</span>
+                  </Stack>
+                  <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
+                    Benchmarks: [licensed UK repair &amp; maintenance unit rates] · [trade-platform completed-job data] · government materials price index · anonymised user quotes. A guide, not a valuation.
+                  </Typography>
+                </Stack>
+              </Paper>
+
+              <Alert severity="info" sx={{ py: 0 }}>
+                This is a placeholder summary — quote parsing is not connected yet. Figures shown are illustrative only.
+              </Alert>
+
+              {/* What next */}
+              <Stack component="section" aria-labelledby="next-title" spacing={2}>
+                <Stack spacing={0.5}>
+                  <Typography id="next-title" component="h2" sx={{ fontSize: { xs: 20, sm: 24 }, fontWeight: 750, lineHeight: 1.2 }}>
+                    What would you like to do next?
+                  </Typography>
+                  <Typography sx={{ color: tokens.body, fontSize: 15 }}>
+                    Everything happens here — write, send and get replies without leaving the app.
+                  </Typography>
+                </Stack>
+
+                {/* Bundle: Quote Check & Trader Check */}
+                <Paper variant="outlined" sx={{ borderRadius: '16px', borderWidth: 2, borderColor: tokens.orange, p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
+                  <Stack spacing={2}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1.5 }}>
+                      <Stack spacing={0.25}>
+                        <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                          Quote Check &amp; Trader Check
+                        </Typography>
+                        <Typography component="h3" sx={{ fontSize: { xs: 17, sm: 20 }, fontWeight: 750, lineHeight: 1.3 }}>
+                          £6.99 unlocks all 4 tools — one payment, money-back promise
+                        </Typography>
+                      </Stack>
+                      <Button component={RouterLink} to="/pricing" variant="contained" endIcon={<ArrowRight size={18} />} sx={{ flexShrink: 0 }}>
+                        Unlock all 4 for £6.99
+                      </Button>
+                    </Stack>
+
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5 }}>
+                      {TOOLS.map(({ title, desc, Icon }) => (
+                        <Box key={title} sx={{ border: `1px solid ${tokens.border}`, borderRadius: '12px', p: 2, bgcolor: tokens.white, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                            <Box sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: tokens.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                              <Icon size={18} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
+                            </Box>
+                            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: tokens.muted }}>
+                              <Lock size={12} aria-hidden="true" />
+                              <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Locked</Typography>
+                            </Stack>
+                          </Stack>
+                          <Typography sx={{ fontSize: 15, fontWeight: 750 }}>{title}</Typography>
+                          <Typography sx={{ color: tokens.body, fontSize: 13.5, lineHeight: 1.45 }}>{desc}</Typography>
+                        </Box>
+                      ))}
+                    </Box>
+
+                    <Stack spacing={1.25} sx={{ borderTop: `1px solid ${tokens.border}`, pt: 2 }}>
+                      <Typography sx={{ color: tokens.muted, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                        Also included for 30 days
+                      </Typography>
+                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.25 }}>
+                        {EXTRAS.map((extra) => (
+                          <Box key={extra.title} sx={{ bgcolor: tokens.cream, borderRadius: '10px', p: '12px 14px' }}>
+                            <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>{extra.title}</Typography>
+                            <Typography sx={{ color: tokens.body, fontSize: 13 }}>{extra.desc}</Typography>
+                          </Box>
+                        ))}
                       </Box>
-                      <Stack spacing={0.1}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 750 }}>Unlock the full report</Typography>
-                        <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>Line-by-line breakdown, red flags and negotiation tips for every quote.</Typography>
+                    </Stack>
+                  </Stack>
+                </Paper>
+
+                {/* Bundle: Project Pass */}
+                <Paper variant="outlined" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, bgcolor: tokens.white, boxShadow: cardShadow }}>
+                  <Stack spacing={2}>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1.5 }}>
+                      <Stack spacing={0.25}>
+                        <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
+                          Project Pass · 3 months
+                        </Typography>
+                        <Typography component="h3" sx={{ fontSize: { xs: 17, sm: 20 }, fontWeight: 750, lineHeight: 1.3 }}>
+                          £14.99 — all 4 tools above, plus tracking until the final invoice
+                        </Typography>
+                        <Typography sx={{ color: tokens.body, fontSize: 14 }}>
+                          Includes your own project dashboard: progress, messages, documents and reminders.
+                        </Typography>
+                      </Stack>
+                      <Button component={RouterLink} to="/pricing" variant="outlined" sx={{ flexShrink: 0 }}>
+                        Get Project Pass
+                      </Button>
+                    </Stack>
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', border: `1px solid ${tokens.border}`, borderRadius: '12px', p: 2 }}>
+                      <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', bgcolor: tokens.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <ClipboardCheck size={18} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
+                      </Box>
+                      <Stack spacing={0.25}>
+                        <Typography sx={{ fontSize: 15, fontWeight: 750 }}>Track the job &amp; check the invoice</Typography>
+                        <Typography sx={{ color: tokens.body, fontSize: 13.5, lineHeight: 1.45 }}>
+                          Log agreed changes, get reminders, and we check the final bill before you pay.
+                        </Typography>
                       </Stack>
                     </Stack>
-                    <Button
-                      component={RouterLink}
-                      to="/pricing"
-                      variant="contained"
-                      size="medium"
-                      endIcon={<ArrowRight size={18} />}
-                      sx={{ flexShrink: 0 }}
-                    >
-                      Unlock full report
-                    </Button>
-                  </Box>
+                  </Stack>
+                </Paper>
+              </Stack>
 
-                  <Button
-                    variant="text"
-                    size="small"
-                    startIcon={<ArrowLeft size={16} />}
-                    onClick={() => setPhase('upload')}
-                    sx={{ alignSelf: 'flex-start', color: tokens.muted }}
-                  >
-                    Back to quotes
-                  </Button>
-                </>
-              )}
+              <Button
+                variant="text"
+                size="small"
+                startIcon={<ArrowLeft size={16} />}
+                onClick={() => setPhase('upload')}
+                sx={{ alignSelf: 'flex-start', color: tokens.muted }}
+              >
+                Back to quotes
+              </Button>
             </Stack>
-          </Paper>
+          )}
         </Box>
       </Box>
     </Box>
