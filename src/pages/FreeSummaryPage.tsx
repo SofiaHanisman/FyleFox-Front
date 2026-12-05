@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Link as RouterLink } from 'react-router'
-import { Alert, Box, Button, Container, IconButton, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Container, IconButton, Paper, Stack, Typography } from '@mui/material'
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,31 +20,23 @@ import {
 } from 'lucide-react'
 
 import { Logo } from '../features/auth/components/AuthLayout'
+import { getQuoteSummary, type QuoteSummary } from '../features/quotes/api'
+import { getErrorMessage } from '../lib/api'
 import { tokens } from '../theme'
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024
+const MAX_TOTAL_SIZE = 14 * 1024 * 1024
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024
+const MAX_FILES = 5
 
 const steps = ['Drop in quotes', 'Free summary', 'Take action']
 
 const cardShadow = '0 24px 60px rgba(89, 54, 25, 0.08)'
 
-type SummaryCell = { text: string; strong?: string; flag?: boolean; muted?: boolean }
+type SummaryCell = { text: string; strong?: string; flag?: boolean; muted?: boolean; badge?: 'included' | 'not_included'; note?: string }
 
-// Placeholder values until quote parsing is connected. Cycled per uploaded quote.
-const SUMMARY_ROWS: { label: string; values: SummaryCell[] }[] = [
-  { label: 'Quoted total', values: [{ text: '£[x]' }, { text: '£[x]' }, { text: '£[x]' }] },
-  { label: 'UK price check', values: [{ text: 'Within typical range' }, { strong: 'Looks low', text: ' — items may be missing' }, { text: 'Within typical range' }] },
-  { label: 'Removal & disposal', values: [{ text: 'Included' }, { text: 'Missing', flag: true }, { text: 'Included' }] },
-  { label: 'Materials & parts', values: [{ text: 'Included' }, { text: 'Not mentioned', flag: true }, { text: 'Included' }] },
-  { label: 'Warranty', values: [{ text: '[x] years' }, { text: '[x] years' }, { text: 'Not stated', flag: true }] },
-  { label: 'Deposit', values: [{ text: '[25%]' }, { strong: '[50%]', text: ' — higher than usual' }, { text: '[30%]' }] },
-  { label: 'Things to ask', values: [{ text: '1' }, { text: '3' }, { text: '2' }] },
-  { label: 'Trader checks', values: [{ text: 'Gas Safe · Companies House · trade body — in Quote Check', muted: true }] },
-]
-
-const LOCKED_ROWS = ['Labour (hours × rate)', 'Fixtures & fittings', 'Making good & clear-up']
-
-const MARKER_POSITIONS = [52, 30, 60, 41, 70]
+const scopeLabels = { included: 'Included', missing: 'Missing', not_mentioned: 'Not mentioned', extra_cost: 'Extra cost' }
+const priceLabels = { within_range: 'Within typical range', looks_low: 'Looks low', looks_high: 'Looks high', unclear: 'Unclear' }
+const formatMoney = (value: number | null) => value === null ? 'Not stated' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
 
 const TOOLS = [
   { title: 'Ask for clarification', desc: 'Tick the questions, we write the message and send it from here.', Icon: CircleHelp },
@@ -62,9 +54,17 @@ const EXTRAS = [
 
 const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`
 
-const quoteLetter = (index: number) => String.fromCharCode(65 + (index % 26))
-
 function SummaryValue({ cell }: { cell: SummaryCell }) {
+  if (cell.badge) {
+    return (
+      <Box component="span">
+        <Box component="span" sx={{ display: 'inline-block', fontWeight: 650, fontSize: 13, color: cell.badge === 'included' ? '#166534' : '#991B1B', bgcolor: cell.badge === 'included' ? '#DCFCE7' : '#FEE2E2', borderRadius: '6px', px: 1, py: 0.25 }}>
+          {cell.text}
+        </Box>
+        {cell.note && <> — {cell.note}</>}
+      </Box>
+    )
+  }
   if (cell.flag) {
     return (
       <Box
@@ -89,7 +89,8 @@ function formatFileSize(bytes: number) {
 }
 
 function isSupportedFile(file: File) {
-  return file.type === 'application/pdf' || file.type.startsWith('image/') || file.name.toLowerCase().endsWith('.eml')
+  return /\.(pdf|jpe?g|png|gif|webp|eml)$/i.test(file.name)
+    || ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'message/rfc822'].includes(file.type)
 }
 
 export function FreeSummaryPage() {
@@ -98,31 +99,40 @@ export function FreeSummaryPage() {
   const [files, setFiles] = useState<File[]>([])
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [summary, setSummary] = useState<QuoteSummary | null>(null)
   const [phase, setPhase] = useState<'upload' | 'summary'>('upload')
   const activeStep = phase === 'upload' ? 0 : 1
 
-
   const addFiles = (selectedFiles: FileList | File[]) => {
+    if (loading) return
     const accepted: File[] = []
     const rejected: string[] = []
+    const existing = new Set(files.map(fileKey))
+    let totalSize = files.reduce((total, file) => total + file.size, 0)
 
     for (const file of Array.from(selectedFiles)) {
-      if (!isSupportedFile(file)) {
-        rejected.push(`${file.name}: choose a PDF, image or .eml file.`)
-      } else if (file.size > MAX_FILE_SIZE) {
-        rejected.push(`${file.name}: files must be 20 MB or smaller.`)
+      if (existing.has(fileKey(file))) {
+        continue
+      } else if (!isSupportedFile(file)) {
+        rejected.push(`${file.name}: choose a PDF, JPEG, PNG, GIF, WebP or .eml file.`)
+      } else if (file.size === 0) {
+        rejected.push(`${file.name}: the file is empty.`)
+      } else if ((file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp)$/i.test(file.name)) && file.size > MAX_IMAGE_SIZE) {
+        rejected.push(`${file.name}: photos must be 5 MB or smaller.`)
+      } else if (files.length + accepted.length >= MAX_FILES) {
+        rejected.push(`Add up to ${MAX_FILES} quotes at a time.`)
+      } else if (totalSize + file.size > MAX_TOTAL_SIZE) {
+        rejected.push('These files are too large together. The limit is 14 MB.')
       } else {
         accepted.push(file)
+        existing.add(fileKey(file))
+        totalSize += file.size
       }
     }
 
     if (accepted.length > 0) {
-      setFiles((current) => {
-        const existing = new Set(current.map((file) => `${file.name}:${file.size}:${file.lastModified}`))
-        return [...current, ...accepted.filter((file) => !existing.has(`${file.name}:${file.size}:${file.lastModified}`))]
-      })
-      setNotice('')
+      setFiles((current) => [...current, ...accepted])
     }
     setError(rejected.join(' '))
   }
@@ -140,8 +150,50 @@ export function FreeSummaryPage() {
 
   const removeFile = (fileToRemove: File) => {
     setFiles((current) => current.filter((file) => file !== fileToRemove))
-    setNotice('')
+    setError('')
   }
+
+  const submitQuotes = async () => {
+    if (loading || files.length === 0) return
+    setError('')
+    setLoading(true)
+    try {
+      const result = await getQuoteSummary(files)
+      const labels = new Set(result.quotes.map((quote) => quote.label))
+      if (labels.size !== files.length || files.some((_, index) => !labels.has(String.fromCharCode(65 + index)))) {
+        throw new Error('The review did not include every quote. Please try again.')
+      }
+      result.quotes.sort((first, second) => first.label.localeCompare(second.label))
+      setSummary(result)
+      setPhase('summary')
+    } catch (requestError) {
+      setError(requestError instanceof Error && !('isAxiosError' in requestError)
+        ? requestError.message
+        : getErrorMessage(requestError, 'Could not review the quotes. Please try again.'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const scopeItems = [...new Set(summary?.quotes.flatMap((quote) => quote.scope.map((item) => item.item)) ?? [])]
+  const pricedQuotes = summary?.quotes.filter((quote) => quote.quoted_total !== null) ?? []
+  const priceRange = summary?.price_range
+  const priceValues = priceRange ? [priceRange.low, priceRange.high, priceRange.typical_low, priceRange.typical_high, ...pricedQuotes.map((quote) => quote.quoted_total!)] : []
+  const chartLow = priceValues.length ? Math.min(...priceValues) : 0
+  const chartHigh = priceValues.length ? Math.max(...priceValues, chartLow + 1) : 1
+  const summaryRows: { label: string; values: SummaryCell[] }[] = summary ? [
+    { label: 'Quoted total', values: summary.quotes.map((quote) => ({ text: formatMoney(quote.quoted_total) })) },
+    { label: 'VAT', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.vat_conflict ? 'Conflicting statements' : quote.vat_included === null ? 'Not stated or unclear' : quote.vat_included ? 'Included' : 'Not included', badge: quote.vat_included === null || quote.audit_facts?.vat_conflict ? undefined : quote.vat_included ? 'included' : 'not_included' })) },
+    { label: 'UK price check', values: summary.quotes.map((quote) => ({ strong: priceLabels[quote.price_check.verdict], text: quote.price_check.note ? ` — ${quote.price_check.note}` : '', flag: false })) },
+    ...scopeItems.map((item) => ({ label: item, values: summary.quotes.map((quote) => {
+      const scope = quote.scope.find((entry) => entry.item === item)
+      if (scope?.status === 'included') return { text: scopeLabels.included, badge: 'included' as const, note: scope.note ?? undefined }
+      return { text: scope ? `${scopeLabels[scope.status]}${scope.note ? ` — ${scope.note}` : ''}` : 'Not mentioned', flag: scope?.status === 'missing' || scope?.status === 'extra_cost' }
+    }) })),
+    { label: 'Warranty', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.warranty_conflict ? 'Conflicting statements' : quote.warranty ?? 'Not stated or unclear' })) },
+    { label: 'Deposit', values: summary.quotes.map((quote) => ({ text: `${quote.deposit_percent === null ? 'Not stated' : `${quote.deposit_percent}%`}${quote.deposit_note ? ` — ${quote.deposit_note}` : ''}` })) },
+    { label: 'Priced line items', values: summary.quotes.map((quote) => ({ text: quote.line_item_count === null ? 'Not verified' : `${quote.line_item_count} (AI-extracted)` })) },
+  ] : []
 
   return (
     <Box
@@ -273,7 +325,7 @@ export function FreeSummaryPage() {
                   </Box>
                   <Typography sx={{ fontSize: 14.5, fontWeight: 750 }}>Drop a PDF</Typography>
                   <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>From your trader’s email or portal</Typography>
-                  <Button size="small" variant="outlined" onClick={() => fileInput.current?.click()} startIcon={<Upload size={15} />} sx={{ mt: 0.25, minHeight: 36 }}>
+                  <Button size="small" variant="outlined" disabled={loading} onClick={() => fileInput.current?.click()} startIcon={<Upload size={15} />} sx={{ mt: 0.25, minHeight: 36 }}>
                     Browse files
                   </Button>
                   <input ref={fileInput} hidden type="file" accept="application/pdf,image/*,.eml" multiple onChange={handleFileChange} />
@@ -299,7 +351,7 @@ export function FreeSummaryPage() {
                   </Box>
                   <Typography sx={{ fontSize: 14.5, fontWeight: 750 }}>Snap a photo</Typography>
                   <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>Handwritten or printed · multiple pages</Typography>
-                  <Button size="small" variant="outlined" onClick={() => cameraInput.current?.click()} startIcon={<Image size={15} />} sx={{ mt: 0.25, minHeight: 36 }}>
+                  <Button size="small" variant="outlined" disabled={loading} onClick={() => cameraInput.current?.click()} startIcon={<Image size={15} />} sx={{ mt: 0.25, minHeight: 36 }}>
                     Use camera
                   </Button>
                   <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" multiple onChange={handleFileChange} />
@@ -333,13 +385,13 @@ export function FreeSummaryPage() {
               </Box>
 
               {error && <Alert severity="error" role="alert" sx={{ py: 0 }}>{error}</Alert>}
-              {notice && <Alert severity="info" role="status" sx={{ py: 0 }}>{notice}</Alert>}
+              {loading && <Alert severity="info" role="status" sx={{ py: 0 }}>Reviewing your quotes. This may take a little while.</Alert>}
 
               {files.length > 0 && (
                 <Box sx={{ border: `1px solid ${tokens.border}`, borderRadius: '10px', p: 1.5, bgcolor: '#FFFDFB' }}>
                   <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 0.5, mb: 1 }}>
                     <Typography sx={{ fontSize: 13.5, fontWeight: 750 }}>Selected quotes · {files.length}</Typography>
-                    <Typography sx={{ color: tokens.muted, fontSize: 10.5 }}>Files stay on this device until upload is available.</Typography>
+                    <Typography sx={{ color: tokens.muted, fontSize: 10.5 }}>Files are sent for review and are not stored by this app.</Typography>
                   </Stack>
                   <Stack spacing={0.5} sx={{ maxHeight: 140, overflowY: 'auto' }}>
                     {files.map((file) => (
@@ -352,7 +404,7 @@ export function FreeSummaryPage() {
                         <FileText size={16} color={tokens.orangeDark} aria-hidden="true" />
                         <Typography sx={{ minWidth: 0, flex: 1, fontSize: 12, overflowWrap: 'anywhere' }}>{file.name}</Typography>
                         <Typography sx={{ flexShrink: 0, color: tokens.muted, fontSize: 10.5 }}>{formatFileSize(file.size)}</Typography>
-                        <IconButton aria-label={`Remove ${file.name}`} size="small" onClick={() => removeFile(file)}>
+                        <IconButton aria-label={`Remove ${file.name}`} size="small" disabled={loading} onClick={() => removeFile(file)}>
                           <Trash2 size={14} />
                         </IconButton>
                       </Stack>
@@ -362,15 +414,15 @@ export function FreeSummaryPage() {
               )}
 
               <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1, pt: 0.5, borderTop: `1px solid ${tokens.border}` }}>
-                <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>PDF, image or .eml · up to 20 MB per file</Typography>
+                <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>Up to 5 files, 14 MB total · photos up to 5 MB</Typography>
                 <Button
                   variant="contained"
                   size="medium"
-                  disabled={files.length === 0}
-                  endIcon={<ArrowRight size={18} />}
-                  onClick={() => setPhase('summary')}
+                  disabled={files.length === 0 || loading}
+                  endIcon={loading ? <CircularProgress size={18} /> : <ArrowRight size={18} />}
+                  onClick={submitQuotes}
                 >
-                  See my free summary
+                  {loading ? 'Reviewing quotes' : 'See my free summary'}
                 </Button>
               </Stack>
                 </>
@@ -379,7 +431,7 @@ export function FreeSummaryPage() {
           </Paper>
           )}
 
-          {phase === 'summary' && (
+          {phase === 'summary' && summary && (
             <Stack spacing={{ xs: 2.5, md: 3 }}>
               {/* Free summary table */}
               <Paper
@@ -394,10 +446,10 @@ export function FreeSummaryPage() {
                 >
                   <Stack spacing={0.5}>
                     <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                      Free summary · [Job type] · [Region]
+                      {['Free summary', summary.job_type, summary.region].filter(Boolean).join(' · ')}
                     </Typography>
                     <Typography id="free-summary-title" component="h1" sx={{ fontSize: { xs: 22, sm: 26 }, lineHeight: 1.2, fontWeight: 750 }}>
-                      {files.length} {files.length === 1 ? 'quote' : 'quotes'} at a glance
+                      {summary.quotes.length} {summary.quotes.length === 1 ? 'quote' : 'quotes'} at a glance
                     </Typography>
                   </Stack>
                   <Button variant="outlined" startIcon={<Plus size={16} />} onClick={() => setPhase('upload')} sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'auto' } }}>
@@ -412,28 +464,29 @@ export function FreeSummaryPage() {
                         <Box component="th" scope="col" sx={{ width: '30%', p: '12px 24px', borderTop: `1px solid ${tokens.border}`, borderBottom: `1px solid ${tokens.border}` }}>
                           <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Check</Box>
                         </Box>
-                        {files.map((file, fileIndex) => (
+                        {summary.quotes.map((quote) => (
                           <Box
                             component="th"
                             scope="col"
-                            key={`head-${fileKey(file)}`}
+                            key={quote.label}
                             sx={{ textAlign: 'left', p: '12px 16px', borderTop: `1px solid ${tokens.border}`, borderBottom: `1px solid ${tokens.border}`, verticalAlign: 'bottom' }}
                           >
-                            <Typography component="span" sx={{ display: 'block', fontSize: 14.5, fontWeight: 750 }}>Quote {quoteLetter(fileIndex)}</Typography>
-                            <Typography component="span" sx={{ display: 'block', color: tokens.muted, fontSize: 11.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{file.name}</Typography>
+                            <Typography component="span" sx={{ display: 'block', fontSize: 14.5, fontWeight: 750 }}>Quote {quote.label}{quote.trader_name ? ` · ${quote.trader_name}` : ''}</Typography>
+                            <Typography component="span" sx={{ display: 'block', color: tokens.muted, fontSize: 11.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{quote.file_name}</Typography>
+                            {!quote.is_quote && <Typography component="span" sx={{ display: 'block', color: tokens.orangeDark, fontSize: 11.5 }}>Not a property-work quote</Typography>}
                           </Box>
                         ))}
                       </Box>
                     </Box>
                     <Box component="tbody">
-                      {SUMMARY_ROWS.map((row) => (
+                      {summaryRows.map((row) => (
                         <Box component="tr" key={row.label} sx={{ '& > *': { borderTop: '1px solid #F3E8DA' } }}>
                           <Box component="th" scope="row" sx={{ textAlign: 'left', p: '13px 24px', fontWeight: 650, color: tokens.ink }}>
                             {row.label}
                           </Box>
-                          {files.map((file, fileIndex) => (
-                            <Box component="td" key={`${row.label}-${fileKey(file)}`} sx={{ p: '13px 16px', color: tokens.body, verticalAlign: 'top' }}>
-                              <SummaryValue cell={row.values[fileIndex % row.values.length]} />
+                          {summary.quotes.map((quote, index) => (
+                            <Box component="td" key={`${row.label}-${quote.label}`} sx={{ p: '13px 16px', color: tokens.body, verticalAlign: 'top' }}>
+                              <SummaryValue cell={row.values[index]} />
                             </Box>
                           ))}
                         </Box>
@@ -442,66 +495,89 @@ export function FreeSummaryPage() {
                   </Box>
                 </Box>
 
-                {/* Locked line items teaser */}
-                <Box sx={{ position: 'relative', borderTop: '1px solid #F3E8DA' }}>
-                  <Box aria-hidden="true" sx={{ opacity: 0.35, filter: 'blur(1.5px)', pb: 1, userSelect: 'none' }}>
-                    {LOCKED_ROWS.map((label) => (
-                      <Stack key={label} direction="row" sx={{ gap: 2, px: 3, py: 1.5, borderBottom: '1px solid #F3E8DA', fontSize: 14 }}>
-                        <Box sx={{ flex: '0 0 30%' }}>{label}</Box>
-                        {files.map((file) => <Box key={`${label}-${fileKey(file)}`} sx={{ flex: 1 }}>£[x]</Box>)}
-                      </Stack>
-                    ))}
-                  </Box>
-                  <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
-                    <Stack
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: 'center', bgcolor: tokens.white, border: `1.5px solid ${tokens.orange}`, borderRadius: '999px', px: 2, py: 1, boxShadow: '0 6px 18px rgba(89, 54, 25, 0.12)' }}
-                    >
-                      <Lock size={15} color={tokens.orangeDark} aria-hidden="true" />
-                      <Typography sx={{ fontSize: 13.5, fontWeight: 650, color: tokens.ink }}>
-                        + [11] more line items with typical UK prices — in the Quote Report
-                      </Typography>
-                    </Stack>
-                  </Box>
-                </Box>
+                <Typography sx={{ p: { xs: 2, sm: 3 }, borderTop: `1px solid ${tokens.border}`, color: tokens.body, lineHeight: 1.5 }}>{summary.overall_note}</Typography>
               </Paper>
 
-              {/* UK price check */}
-              <Paper component="section" variant="outlined" aria-labelledby="price-check-title" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
-                <Stack spacing={1.5}>
-                  <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'baseline', justifyContent: 'space-between' }}>
-                    <Typography id="price-check-title" component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>UK price check</Typography>
-                    <Typography sx={{ color: tokens.muted, fontSize: 13 }}>Updated [quarter]</Typography>
-                  </Stack>
-                  <Box sx={{ position: 'relative', height: 48 }}>
-                    <Box aria-hidden="true" sx={{ position: 'absolute', left: 0, right: 0, top: 22, height: 8, borderRadius: 4, bgcolor: '#F3E8DA' }} />
-                    <Box aria-hidden="true" sx={{ position: 'absolute', left: '25%', width: '40%', top: 22, height: 8, borderRadius: 4, bgcolor: tokens.orangeBright, opacity: 0.55 }} />
-                    {files.map((file, fileIndex) => (
-                      <Stack
-                        key={`marker-${fileKey(file)}`}
-                        aria-label={`Quote ${quoteLetter(fileIndex)} position (illustrative)`}
-                        sx={{ position: 'absolute', top: 0, left: `${MARKER_POSITIONS[fileIndex % MARKER_POSITIONS.length]}%`, transform: 'translateX(-50%)', alignItems: 'center' }}
-                      >
-                        <Typography component="span" sx={{ fontSize: 12, fontWeight: 800, color: tokens.orangeDark, lineHeight: 1.4 }}>{quoteLetter(fileIndex)}</Typography>
-                        <Box component="span" aria-hidden="true" sx={{ width: 2, height: 28, bgcolor: tokens.ink, borderRadius: 1 }} />
-                      </Stack>
-                    ))}
+              <Paper component="section" variant="outlined" aria-labelledby="audit-title" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
+                <Stack spacing={2}>
+                  <Box>
+                    <Typography id="audit-title" component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>Issues to review</Typography>
+                    <Typography sx={{ color: tokens.muted, fontSize: 13, mt: 0.5 }}>AI findings and extracted figures may be incomplete or incorrect. Check the original quote before acting.</Typography>
                   </Box>
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', color: tokens.muted, fontSize: 13, gap: 1 }}>
-                    <span>£[low]</span>
-                    <Box component="span" sx={{ color: tokens.body, fontWeight: 600 }}>Typical range £[a]–£[b]</Box>
-                    <span>£[high]</span>
-                  </Stack>
-                  <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
-                    Benchmarks: [licensed UK repair &amp; maintenance unit rates] · [trade-platform completed-job data] · government materials price index · anonymised user quotes. A guide, not a valuation.
-                  </Typography>
+                  {summary.quotes.map((quote) => (
+                    <Box key={quote.label}>
+                      <Typography component="h3" sx={{ fontSize: 15, fontWeight: 750, mb: 1 }}>Quote {quote.label}{quote.trader_name ? ` · ${quote.trader_name}` : ''}</Typography>
+                      {(quote.audit_findings ?? []).length > 0 ? (
+                        <Stack component="ul" spacing={1.5} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+                          {quote.audit_findings.map((finding, index) => (
+                            <Box component="li" key={`${quote.label}-${index}`} sx={{ borderLeft: `3px solid ${tokens.orange}`, pl: 1.5 }}>
+                              <Typography sx={{ fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{finding.title}</Typography>
+                              <Typography sx={{ color: tokens.body, fontSize: 13.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{finding.detail}</Typography>
+                              <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{finding.source === 'calculation' ? 'Calculation' : 'AI finding'} · Evidence: {finding.evidence}</Typography>
+                            </Box>
+                          ))}
+                        </Stack>
+                      ) : <Typography sx={{ color: tokens.muted, fontSize: 13 }}>No issues were identified. This does not mean the quote is free of errors.</Typography>}
+                    </Box>
+                  ))}
                 </Stack>
               </Paper>
 
-              <Alert severity="info" sx={{ py: 0 }}>
-                This is a placeholder summary — quote parsing is not connected yet. Figures shown are illustrative only.
-              </Alert>
+              {summary.price_range && (
+              <Paper component="section" variant="outlined" aria-labelledby="price-check-title" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
+                <Stack spacing={1.5}>
+                  <Typography id="price-check-title" component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>UK price check</Typography>
+                  <Typography sx={{ color: tokens.body, fontWeight: 700 }}>Estimated typical range: {formatMoney(summary.price_range.typical_low)}–{formatMoney(summary.price_range.typical_high)}</Typography>
+                  <Box aria-label="Price comparison scale">
+                    <Stack spacing={1.5}>
+                      {pricedQuotes.length > 0 ? pricedQuotes.map((quote) => (
+                        <Box key={quote.label}>
+                          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
+                            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Quote {quote.label}</Typography>
+                            <Typography sx={{ fontSize: 13, color: tokens.body }}>{formatMoney(quote.quoted_total)}</Typography>
+                          </Stack>
+                          <Box
+                            role="img"
+                            aria-label={`Quote ${quote.label}: ${formatMoney(quote.quoted_total)}, on a scale from ${formatMoney(chartLow)} to ${formatMoney(chartHigh)}`}
+                            sx={{ position: 'relative', height: 12, borderRadius: 6, background: 'linear-gradient(90deg, #32a66a 0%, #f1c84b 50%, #db554b 100%)' }}
+                          >
+                            <Box sx={{ position: 'absolute', top: '50%', left: `clamp(7px, ${((quote.quoted_total! - chartLow) / (chartHigh - chartLow)) * 100}%, calc(100% - 7px))`, transform: 'translate(-50%, -50%)', width: 14, height: 14, borderRadius: '50%', bgcolor: tokens.ink, border: '2px solid white', boxShadow: '0 0 0 1px rgba(0,0,0,0.2)' }} />
+                          </Box>
+                        </Box>
+                      )) : (
+                        <Box>
+                          <Typography sx={{ color: tokens.muted, fontSize: 13, mb: 0.75 }}>No quoted totals available to plot.</Typography>
+                          <Box aria-hidden="true" sx={{ height: 12, borderRadius: 6, background: 'linear-gradient(90deg, #32a66a 0%, #f1c84b 50%, #db554b 100%)' }} />
+                        </Box>
+                      )}
+                    </Stack>
+                    <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, mt: 0.75, color: tokens.muted, fontSize: 12 }}>
+                      <span>{formatMoney(chartLow)}</span>
+                      <span>{formatMoney(chartHigh)}</span>
+                    </Stack>
+                  </Box>
+                  <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
+                    {summary.price_range.basis} This is an AI estimate, not a valuation.
+                  </Typography>
+                </Stack>
+              </Paper>
+              )}
+
+              <Paper component="section" variant="outlined" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
+                <Typography component="h2" sx={{ fontSize: 18, fontWeight: 750, mb: 1.5 }}>Questions to ask</Typography>
+                <Stack spacing={2}>
+                  {summary.quotes.map((quote) => (
+                    <Box key={quote.label}>
+                      <Typography sx={{ fontWeight: 700 }}>Quote {quote.label}{quote.trader_name ? ` · ${quote.trader_name}` : ''}</Typography>
+                      {quote.questions_to_ask.length > 0 ? (
+                        <Box component="ul" sx={{ pl: 2.5, my: 0.75, color: tokens.body }}>
+                          {quote.questions_to_ask.map((question, index) => <li key={`${quote.label}-${index}`}>{question}</li>)}
+                        </Box>
+                      ) : <Typography sx={{ color: tokens.muted, fontSize: 13 }}>No questions suggested.</Typography>}
+                    </Box>
+                  ))}
+                </Stack>
+              </Paper>
 
               {/* What next */}
               <Stack component="section" aria-labelledby="next-title" spacing={2}>
