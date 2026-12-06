@@ -1,3 +1,5 @@
+import { parseISO } from 'date-fns'
+
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 })
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -12,7 +14,7 @@ export function formatSignedPence(pence: number): string {
 }
 
 export function formatDate(iso: string): string {
-  return date.format(new Date(iso))
+  return date.format(parseISO(iso))
 }
 
 export function daysUntil(iso: string, from = new Date()): number {

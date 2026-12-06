@@ -1,4 +1,4 @@
-// Types mirror the jobs / job_changes / messages / reminders tables in db/schema.sql.
+import { api } from '../../lib/api'
 
 export type ProjectStage = 'quote_accepted' | 'deposit_paid' | 'in_progress' | 'final_invoice' | 'paid'
 
@@ -18,73 +18,123 @@ export interface AgreedChange {
   agreedOn: string
 }
 
-export interface Message {
-  id: string
-  direction: 'outbound' | 'inbound'
-  body: string
-  sentAt: string
-}
-
 export interface Reminder {
   id: string
   title: string
-  due: string
+  due: string | null
+}
+
+export type InvoicePriceReference = 'gas_combi_replacement' | 'standard_bathroom_renovation'
+
+export interface InvoicePriceCheck {
+  verdict: 'unclear'
+  note: string
+  reference: InvoicePriceReference | 'unsupported'
+  scope: string | null
+  low_pence: number | null
+  high_pence: number | null
+  average_pence: number | null
+  comparison_total_pence: number | null
+  difference_percent: number | null
+  source_name: string | null
+  source_url: string | null
+  checked_on: string | null
+  source_updated: string | null
+  vat_basis: string | null
+}
+
+export interface InvoicePriceCheckRequest {
+  reference: InvoicePriceReference
+  scope_matches: boolean
+}
+
+export interface InvoiceReview {
+  id: string
+  fileName: string
+  createdAt: string
+  status: string
+  model: string
+  analysis: {
+    currency: string | null
+    invoice_number: string | null
+    total_pence: number | null
+    amount_due_pence: number | null
+    due_on: string | null
+    summary: string
+    price_reference?: InvoicePriceReference | 'unsupported'
+    price_scope_matches?: boolean
+    price_check?: InvoicePriceCheck
+    line_items: { description: string; total_pence: number | null }[]
+    findings: { title: string; detail: string; evidence: string; source: 'ai' | 'calculation' }[]
+  }
+}
+
+export interface ProjectCreate {
+  title: string
+  location: string
+  traderName: string
+  quoteScope: string
+  acceptedQuotePence: number
+  startedOn: string | null
+  completionDueOn: string | null
 }
 
 export interface Project {
   id: string
   title: string
-  location: string
-  traderName: string
-  startedOn: string
-  completionDueOn: string
-  stage: ProjectStage
-  acceptedQuotePence: number
+  location: string | null
+  traderName: string | null
+  startedOn: string | null
+  completionDueOn: string | null
+  stage: ProjectStage | null
+  acceptedQuotePence: number | null
   paidPence: number
   changes: AgreedChange[]
-  messages: Message[]
-  unreadMessages: number
   reminders: Reminder[]
-  invoiceEmail: string
-  pass: { name: string; endsOn: string; extendPricePence: number }
+  invoices: InvoiceReview[]
 }
 
-// Sample data until the projects API exists.
-const SAMPLE_PROJECT: Project = {
-  id: 'sample-boiler',
-  title: 'Boiler replacement',
-  location: 'your home',
-  traderName: 'Hughes Heating',
-  startedOn: '2026-11-16',
-  completionDueOn: '2026-12-11',
-  stage: 'in_progress',
-  acceptedQuotePence: 320_000,
-  paidPence: 96_000,
-  changes: [
-    { id: 'c1', description: 'Extra radiator valve', amountPence: 8_500, agreedVia: 'text', agreedOn: '2026-11-20' },
-    { id: 'c2', description: 'Labour reduced after negotiation', amountPence: -15_000, agreedVia: 'email', agreedOn: '2026-11-12' },
-  ],
-  messages: [
-    { id: 'm1', direction: 'outbound', body: 'Could you look at £150 off the labour?', sentAt: '2026-11-11T09:12:00Z' },
-    { id: 'm2', direction: 'inbound', body: 'Happy to do that if we start on the 16th.', sentAt: '2026-11-11T14:40:00Z' },
-  ],
-  unreadMessages: 1,
-  reminders: [
-    { id: 'r1', title: 'Completion due', due: '11 Dec 2026' },
-    { id: 'r2', title: 'Get gas safety certificate', due: 'on completion' },
-    { id: 'r3', title: 'Register boiler warranty', due: 'within 30 days' },
-  ],
-  invoiceEmail: 'boiler-replacement@inbox.example.com',
-  pass: { name: 'Project Pass', endsOn: '2027-01-29', extendPricePence: 499 },
+export async function fetchCurrentProject(): Promise<Project | null> {
+  return (await api.get<Project | null>('/projects/current')).data
 }
 
-export async function fetchCurrentProject(): Promise<Project> {
-  // TODO: replace with `(await api.get<Project>('/projects/current')).data`
-  return SAMPLE_PROJECT
+export async function createProject(project: ProjectCreate): Promise<Project> {
+  return (await api.post<Project>('/projects', project)).data
+}
+
+export async function addChange(projectId: string, change: Omit<AgreedChange, 'id'>): Promise<Project> {
+  return (await api.post<Project>(`/projects/${projectId}/changes`, change)).data
+}
+
+export interface PaymentCreate {
+  amountPence: number
+  kind: 'deposit' | 'stage' | 'final' | 'other'
+  paidOn: string
+}
+
+export async function addPayment(projectId: string, payment: PaymentCreate): Promise<Project> {
+  return (await api.post<Project>(`/projects/${projectId}/payments`, payment)).data
+}
+
+export async function startProject(projectId: string): Promise<Project> {
+  return (await api.post<Project>(`/projects/${projectId}/start`)).data
+}
+
+export async function checkInvoicePrice(projectId: string, invoiceId: string, request: InvoicePriceCheckRequest): Promise<Project> {
+  return (await api.post<Project>(`/projects/${projectId}/invoices/${invoiceId}/price-check`, request)).data
+}
+
+export async function submitInvoice(projectId: string, file: File): Promise<Project> {
+  const form = new FormData()
+  form.append('file', file)
+  return (await api.post<Project>(`/projects/${projectId}/invoices`, form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })).data
 }
 
 /** What the homeowner should still owe: quote + agreed changes − payments. */
-export function outstandingPence(project: Project): number {
+export function outstandingPence(project: Project): number | null {
+  if (project.acceptedQuotePence === null) return null
   const changes = project.changes.reduce((sum, c) => sum + c.amountPence, 0)
   return project.acceptedQuotePence + changes - project.paidPence
 }

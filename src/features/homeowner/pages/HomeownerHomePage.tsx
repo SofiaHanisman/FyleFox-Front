@@ -1,4 +1,6 @@
 import { Link as RouterLink } from 'react-router'
+import { useState } from 'react'
+import { Plus, Wallet } from 'lucide-react'
 import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@mui/material'
 
 import { AppShell } from '../../../components/AppShell'
@@ -9,13 +11,16 @@ import { InvoiceCheckCard } from '../components/InvoiceCheckCard'
 import { MessagesCard } from '../components/MessagesCard'
 import { MoneySummary } from '../components/MoneySummary'
 import { ProjectProgress } from '../components/ProjectProgress'
+import { ProjectCreateForm, ProjectEntryDialog, StartWorkButton } from '../components/ProjectForms'
 import { RowList, SectionCard } from '../components/SectionCard'
+import { UpcomingEvents } from '../components/UpcomingEvents'
 import { useCurrentProject } from '../hooks'
 
 const VIA_LABEL = { email: 'email', text: 'text', call: 'phone', in_app: 'message' } as const
 
 export function HomeownerHomePage() {
   const { data: project, isPending, isError, error } = useCurrentProject()
+  const [entryMode, setEntryMode] = useState<'change' | 'payment' | null>(null)
 
   if (isPending) {
     return (
@@ -35,8 +40,21 @@ export function HomeownerHomePage() {
     )
   }
 
+  if (!project) {
+    return (
+      <AppShell>
+        <Stack spacing={3}>
+          <Typography sx={{ color: tokens.muted }}>No projects yet</Typography>
+          <ProjectCreateForm />
+          <MessagesCard />
+        </Stack>
+      </AppShell>
+    )
+  }
+
   return (
     <AppShell>
+      <ProjectEntryDialog key={`${project.id}-${entryMode}`} projectId={project.id} mode={entryMode} onClose={() => setEntryMode(null)} />
       <Stack spacing={3}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
@@ -45,19 +63,20 @@ export function HomeownerHomePage() {
         >
           <Stack spacing={0.5}>
             <Typography variant="h1">
-              {project.title} · {project.location}
+              {project.title}{project.location ? ` · ${project.location}` : ''}
             </Typography>
             <Typography sx={{ fontSize: 15, color: tokens.muted }}>
-              With {project.traderName} · started {formatDate(project.startedOn)} · due to finish{' '}
-              {formatDate(project.completionDueOn)}
+              {project.traderName ? `With ${project.traderName}` : 'Trader not recorded'} · {project.startedOn ? `started ${formatDate(project.startedOn)}` : 'Start date not set'} · {' '}
+              {project.completionDueOn ? `due to finish ${formatDate(project.completionDueOn)}` : 'Completion date not set'}
             </Typography>
           </Stack>
-          <Button component={RouterLink} to="/documents" variant="outlined">
-            + Add photo, receipt or message
+          <Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>
+            Record payment
           </Button>
         </Stack>
 
-        <ProjectProgress stage={project.stage} />
+        {project.stage && <ProjectProgress stage={project.stage} />}
+        {(project.stage === 'quote_accepted' || project.stage === 'deposit_paid') && <StartWorkButton projectId={project.id} />}
         <MoneySummary project={project} />
 
         <Box
@@ -69,15 +88,16 @@ export function HomeownerHomePage() {
           }}
         >
           <Stack spacing={3}>
-            <InvoiceCheckCard invoiceEmail={project.invoiceEmail} />
+            <InvoiceCheckCard key={project.id} project={project} />
             <SectionCard
               title="Agreed changes"
               action={
-                <Button variant="outlined" size="small" sx={{ minHeight: 44, py: 1 }}>
-                  + Log a change
+                <Button variant="outlined" size="small" startIcon={<Plus size={18} />} onClick={() => setEntryMode('change')} sx={{ minHeight: 44, py: 1 }}>
+                  Log a change
                 </Button>
               }
             >
+              {project.changes.length === 0 && <Typography sx={{ fontSize: 14, color: tokens.muted }}>No agreed changes</Typography>}
               <RowList
                 rows={project.changes.map((c) => ({
                   id: c.id,
@@ -89,16 +109,8 @@ export function HomeownerHomePage() {
           </Stack>
 
           <Stack spacing={3}>
-            <MessagesCard traderName={project.traderName} messages={project.messages} />
-            <SectionCard title="Coming up">
-              <RowList
-                rows={project.reminders.map((r) => ({
-                  id: r.id,
-                  label: r.title,
-                  value: <span style={{ color: tokens.muted, whiteSpace: 'nowrap' }}>{r.due}</span>,
-                }))}
-              />
-            </SectionCard>
+            <MessagesCard />
+            <UpcomingEvents key={project.id} reminders={project.reminders} completionDueOn={project.completionDueOn} />
             <Box sx={{ bgcolor: tokens.orangeSoft, borderRadius: '14px', p: 2.5 }}>
               <Typography sx={{ fontWeight: 700 }}>Own a rental property too?</Typography>
               <Typography sx={{ fontSize: 14, color: tokens.body, mb: 1 }}>

@@ -3,10 +3,8 @@ import { NavLink, useNavigate } from 'react-router'
 import {
   Box,
   Button,
-  Chip,
   Drawer,
   IconButton,
-  Link,
   List,
   ListItemButton,
   Stack,
@@ -15,8 +13,6 @@ import {
 
 import { Logo } from '../features/auth/components/AuthLayout'
 import { useCurrentUser, useLogout } from '../features/auth/hooks'
-import { useCurrentProject } from '../features/homeowner/hooks'
-import { daysUntil, formatDate, formatPence } from '../lib/format'
 import { tokens } from '../theme'
 
 const DRAWER_WIDTH = 264
@@ -40,7 +36,6 @@ function MenuIcon() {
 
 function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   const { data: user } = useCurrentUser()
-  const { data: project } = useCurrentProject()
   const logoutMutation = useLogout()
   const navigate = useNavigate()
 
@@ -72,15 +67,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
               }}
             >
               {item.label}
-              {item.badge === 'messages' && !!project?.unreadMessages && (
-                <Chip
-                  label={project.unreadMessages}
-                  size="small"
-                  color="primary"
-                  aria-label={`${project.unreadMessages} unread`}
-                  sx={{ height: 20, fontSize: 12, fontWeight: 700 }}
-                />
-              )}
             </ListItemButton>
           ))}
         </List>
@@ -97,18 +83,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
       </Button>
 
       <Box sx={{ flex: 1 }} />
-
-      {project && (
-        <Box sx={{ border: `1px solid ${tokens.border}`, borderRadius: '12px', p: 1.75, bgcolor: tokens.cream }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 14 }}>{project.pass.name}</Typography>
-          <Typography sx={{ fontSize: 13, color: tokens.muted, mb: 0.5 }}>
-            {daysUntil(project.pass.endsOn)} days left · ends {formatDate(project.pass.endsOn)}
-          </Typography>
-          <Link component={NavLink} to="/plans" onClick={onNavigate} sx={{ fontSize: 13 }}>
-            Extend for {formatPence(project.pass.extendPricePence)}/month
-          </Link>
-        </Box>
-      )}
 
       <Box sx={{ borderTop: `1px solid ${tokens.border}`, pt: 2 }}>
         <Typography sx={{ fontWeight: 600, fontSize: 14 }} noWrap>

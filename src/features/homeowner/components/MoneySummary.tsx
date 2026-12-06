@@ -6,11 +6,12 @@ import { outstandingPence, type Project } from '../api'
 
 export function MoneySummary({ project }: { project: Project }) {
   const changesTotal = project.changes.reduce((sum, c) => sum + c.amountPence, 0)
+  const outstanding = outstandingPence(project)
   const stats = [
-    { label: 'Accepted quote', value: formatPence(project.acceptedQuotePence) },
+    { label: 'Accepted quote', value: project.acceptedQuotePence === null ? 'Not recorded' : formatPence(project.acceptedQuotePence) },
     { label: 'Agreed changes', value: formatSignedPence(changesTotal) },
     { label: 'Paid so far', value: formatPence(project.paidPence) },
-    { label: 'You should still owe', value: formatPence(outstandingPence(project)), highlight: true },
+    { label: 'You should still owe', value: outstanding === null ? 'Not known' : formatPence(outstanding), highlight: true },
   ]
 
   return (
