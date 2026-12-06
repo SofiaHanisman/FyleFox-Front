@@ -12,7 +12,10 @@ export function useCurrentProject() {
 
 export function useCreateProject() {
   const client = useQueryClient()
-  return useMutation({ mutationFn: createProject, onSuccess: (project) => client.setQueryData(projectKeys.current, project) })
+  return useMutation({ mutationFn: createProject, onSuccess: (project) => {
+    client.setQueryData(projectKeys.current, project)
+    return client.invalidateQueries({ queryKey: ['landlord', 'overview'] })
+  } })
 }
 
 export function useProjectActions(projectId: string) {
@@ -20,6 +23,7 @@ export function useProjectActions(projectId: string) {
   const onSuccess = (project: Project) => {
     client.setQueryData(projectKeys.current, project)
     void client.invalidateQueries({ queryKey: projectKeys.current })
+    void client.invalidateQueries({ queryKey: ['landlord', 'overview'] })
   }
   const change = useMutation({ mutationFn: (data: Omit<AgreedChange, 'id'>) => addChange(projectId, data), onSuccess })
   const payment = useMutation({ mutationFn: (data: PaymentCreate) => addPayment(projectId, data), onSuccess })

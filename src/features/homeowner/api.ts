@@ -70,6 +70,7 @@ export interface InvoiceReview {
 }
 
 export interface ProjectCreate {
+  propertyId?: string
   title: string
   location: string
   traderName: string
@@ -81,6 +82,8 @@ export interface ProjectCreate {
 
 export interface Project {
   id: string
+  propertyId: string | null
+  status: string
   title: string
   location: string | null
   traderName: string | null

@@ -15,6 +15,8 @@ function CalendarChevron({ orientation, className, style }: ChevronProps) {
   return <Icon size={18} className={className} style={style} aria-hidden="true" />
 }
 
+const isDeadline = (event: Reminder) => event.id === 'completion' || event.id.startsWith('deadline:')
+
 export function UpcomingEvents({ reminders, completionDueOn }: { reminders: Reminder[]; completionDueOn: string | null }) {
   const [month, setMonth] = useState(() => new Date())
   const [selected, setSelected] = useState<Date>()
@@ -103,7 +105,7 @@ export function UpcomingEvents({ reminders, completionDueOn }: { reminders: Remi
           navLayout="around"
           modifiers={{
             event: datedEvents.map((event) => event.date!),
-            deadline: datedEvents.filter((event) => event.id === 'completion').map((event) => event.date!),
+            deadline: datedEvents.filter(isDeadline).map((event) => event.date!),
           }}
           modifiersClassNames={{ event: 'has-event', deadline: 'has-deadline' }}
           components={{ Chevron: CalendarChevron }}
@@ -136,11 +138,11 @@ export function UpcomingEvents({ reminders, completionDueOn }: { reminders: Remi
           sx={{ listStyle: 'none', m: 0, p: 0, maxHeight: 260, overflowY: 'auto', scrollbarWidth: 'thin', scrollbarColor: `${tokens.border} transparent`, '&:focus-visible': { outline: `2px solid ${tokens.orange}`, outlineOffset: 2 } }}>
           {visibleEvents.map((event) => (
             <Stack component="li" key={event.id} direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-              <Box sx={{ width: 42, height: 46, flexShrink: 0, borderRadius: '8px', bgcolor: event.id === 'completion' ? tokens.orange : event.date ? tokens.orangeSoft : '#F5F5F4', display: 'grid', alignContent: 'center', textAlign: 'center' }}>
-                <Typography sx={{ fontSize: 10, fontWeight: 600, color: event.id === 'completion' ? tokens.white : tokens.muted, lineHeight: 1.3 }}>
+              <Box sx={{ width: 42, height: 46, flexShrink: 0, borderRadius: '8px', bgcolor: isDeadline(event) ? tokens.orange : event.date ? tokens.orangeSoft : '#F5F5F4', display: 'grid', alignContent: 'center', textAlign: 'center' }}>
+                <Typography sx={{ fontSize: 10, fontWeight: 600, color: isDeadline(event) ? tokens.white : tokens.muted, lineHeight: 1.3 }}>
                   {event.date ? format(event.date, 'MMM').toUpperCase() : 'TBD'}
                 </Typography>
-                <Typography sx={{ fontSize: 17, fontWeight: 700, color: event.id === 'completion' ? tokens.white : event.date ? tokens.orangeDark : tokens.muted, lineHeight: 1.3 }}>
+                <Typography sx={{ fontSize: 17, fontWeight: 700, color: isDeadline(event) ? tokens.white : event.date ? tokens.orangeDark : tokens.muted, lineHeight: 1.3 }}>
                   {event.date ? format(event.date, 'd') : '--'}
                 </Typography>
               </Box>

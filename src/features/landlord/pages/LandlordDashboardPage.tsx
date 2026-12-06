@@ -1,97 +1,48 @@
-import { useMemo, useState } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import {
+  Alert,
   Box,
   Button,
   Chip,
+  CircularProgress,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Drawer,
-  Link,
+  IconButton,
   List,
   ListItemButton,
+  MenuItem,
   Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material'
+import { Building2, Menu, Plus, RefreshCw, Wallet } from 'lucide-react'
 
 import { Logo } from '../../auth/components/AuthLayout'
 import { useCurrentUser, useLogout } from '../../auth/hooks'
-import { formatPence } from '../../../lib/format'
+import { formatDate, formatPence, formatSignedPence } from '../../../lib/format'
+import { getErrorMessage } from '../../../lib/api'
 import { tokens } from '../../../theme'
+import { InvoiceCheckCard } from '../../homeowner/components/InvoiceCheckCard'
+import { MessagesCard } from '../../homeowner/components/MessagesCard'
+import { MoneySummary } from '../../homeowner/components/MoneySummary'
+import { ProjectProgress } from '../../homeowner/components/ProjectProgress'
+import { ProjectCreateForm, ProjectEntryDialog, StartWorkButton } from '../../homeowner/components/ProjectForms'
+import { RowList, SectionCard } from '../../homeowner/components/SectionCard'
+import { UpcomingEvents } from '../../homeowner/components/UpcomingEvents'
+import type { PropertySummary } from '../api'
+import { useLandlordOverview } from '../hooks'
+import { PropertyDialog } from '../components/PropertyDialog'
 
 const SIDEBAR_WIDTH = 250
 
-const properties = [
-  {
-    id: 'high-street',
-    address: 'Flat 2, 14 High St',
-    type: 'Two-bedroom flat',
-    openJobs: 2,
-    spendPence: 384500,
-    action: 'Invoice to check',
-    searchTerms: 'boiler plumber invoice heating',
-  },
-  {
-    id: 'park-road',
-    address: '22 Park Road',
-    type: 'Terraced house',
-    openJobs: 1,
-    spendPence: 216000,
-    action: 'Comparing quotes',
-    searchTerms: 'roof roofer repair quotes',
-  },
-  {
-    id: 'mill-lane',
-    address: '5 Mill Lane',
-    type: 'Semi-detached house',
-    openJobs: 0,
-    spendPence: 94000,
-    action: 'All clear',
-    searchTerms: 'gas safety certificate',
-  },
-]
-
-const attentionItems = [
-  {
-    label: 'CHECK BEFORE YOU PAY · FLAT 2, 14 HIGH ST',
-    title: 'Plumber invoice is £184 over the agreed quote',
-    detail: 'A call-out fee was added that was not listed.',
-    action: 'Review invoice',
-    to: '/quotes',
-  },
-  {
-    label: 'GET A BETTER DEAL · 22 PARK ROAD',
-    title: 'Roof repair quote is above your previous job',
-    detail: 'Compare the scope and price before choosing a trader.',
-    action: 'Compare quotes',
-    to: '/quotes',
-  },
-  {
-    label: 'KEEP IT ON TRACK · 5 MILL LANE',
-    title: 'Gas safety certificate due in 14 days',
-    detail: 'Add a reminder or arrange the inspection.',
-    action: 'View compliance',
-    to: '#compliance',
-  },
-]
-
-const traders = [
-  { name: 'Hughes Heating', trade: 'Plumbing & heating', jobs: 4, issues: '1 invoice to review' },
-  { name: 'Northline Roofing', trade: 'Roofing', jobs: 3, issues: 'No open issues' },
-  { name: 'Bright Spark Electrical', trade: 'Electrical', jobs: 2, issues: 'No open issues' },
-]
-
-const openJobs = [
-  { property: 'Flat 2, 14 High St', title: 'Boiler replacement', status: 'In progress', due: '11 Dec 2026', quotePence: 320000 },
-  { property: '22 Park Road', title: 'Roof repair', status: 'Comparing quotes', due: '18 Dec 2026', quotePence: 485000 },
-  { property: '5 Mill Lane', title: 'Hallway repaint', status: 'Requesting quotes', due: '22 Dec 2026', quotePence: 78000 },
-]
-
-const repairSpend = [
-  { property: '14 High St', amount: '£3,845', value: 78 },
-  { property: 'Park Road', amount: '£2,160', value: 44 },
-  { property: 'Mill Lane', amount: '£940', value: 20 },
-]
+const STATUS_LABELS: Record<string, string> = {
+  requesting_quotes: 'Requesting quotes', comparing: 'Comparing quotes', agreed: 'Quote accepted',
+  in_progress: 'In progress', invoiced: 'Final invoice', paid: 'Paid', closed: 'Closed', cancelled: 'Cancelled',
+}
 
 const sections = [
   { id: 'overview', label: 'Overview' },
@@ -116,14 +67,14 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
         <Logo />
       </Box>
       <Button
-        component={RouterLink}
-        to="/documents"
+        component="a"
+        href="#jobs"
         variant="contained"
         fullWidth
         onClick={onNavigate}
         sx={{ justifyContent: 'flex-start', mb: 3 }}
       >
-        + Add quote or invoice
+        Jobs & invoices
       </Button>
       <Box component="nav" aria-label="Landlord dashboard">
         <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
@@ -144,9 +95,6 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
               }}
             >
               {section.label}
-              {section.id === 'compliance' && (
-                <Chip label="PRO" size="small" sx={{ ml: 'auto', height: 20, fontSize: 10, fontWeight: 800 }} />
-              )}
             </ListItemButton>
           ))}
         </List>
@@ -167,39 +115,33 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
   )
 }
 
-function PropertyTile({ property }: { property: (typeof properties)[number] }) {
+function PropertyTile({ property, onSelect }: { property: PropertySummary; onSelect: () => void }) {
   return (
     <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: '8px', minWidth: 0 }}>
       <Box
         sx={{
-          height: 96,
-          display: 'grid',
-          placeItems: 'center',
-          bgcolor: '#F1EEE8',
-          backgroundImage: 'repeating-linear-gradient(45deg, #F1EEE8 0 10px, #EAE6DE 10px 20px)',
-          color: tokens.muted,
-          fontSize: 12,
+          px: 1.5, pt: 1.5, color: tokens.orange,
         }}
       >
-        Property photo
+        <Building2 size={24} aria-hidden="true" />
       </Box>
       <Stack spacing={0.75} sx={{ p: 1.5 }}>
-        <Typography sx={{ fontSize: 15, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 2 }}>
+        <Typography sx={{ fontSize: 15, fontWeight: 700, overflowWrap: 'anywhere' }}>
           {property.address}
         </Typography>
-        <Typography sx={{ fontSize: 12, color: tokens.muted }}>{property.type}</Typography>
+        <Typography sx={{ fontSize: 12, color: tokens.muted }}>{property.propertyType ?? 'Property type not set'}{property.bedrooms !== null ? ` · ${property.bedrooms} bedrooms` : ''}</Typography>
         <Typography sx={{ fontSize: 12, color: tokens.body }}>
-          {property.openJobs ? `${property.openJobs} open jobs` : 'No open jobs'} · Spent {formatPence(property.spendPence)} this year
+          {property.openJobs ? `${property.openJobs} open ${property.openJobs === 1 ? 'job' : 'jobs'}` : 'No open jobs'} · Spent {formatPence(property.spendPence)} this tax year
         </Typography>
-        <Button component="a" href="#jobs" variant="outlined" size="small" sx={{ alignSelf: 'flex-start', minHeight: 34, px: 1.25, py: 0.5, fontSize: 12 }}>
-          {property.action}
+        <Button component="a" href="#jobs" onClick={onSelect} variant="outlined" size="small" sx={{ alignSelf: 'flex-start', minHeight: 34, px: 1.25, py: 0.5, fontSize: 12 }}>
+          View jobs
         </Button>
       </Stack>
     </Paper>
   )
 }
 
-function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) {
+function SectionHeading({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
       <Typography component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>{title}</Typography>
@@ -210,25 +152,43 @@ function SectionHeading({ title, action }: { title: string; action?: React.React
 
 export function LandlordDashboardPage() {
   const { data: user } = useCurrentUser()
+  const { data: overview, isPending, isError, error, refetch } = useLandlordOverview()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [propertyFilter, setPropertyFilter] = useState('')
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
+  const [propertyDialogOpen, setPropertyDialogOpen] = useState(false)
+  const [projectDialogOpen, setProjectDialogOpen] = useState(false)
+  const [entryMode, setEntryMode] = useState<'change' | 'payment' | null>(null)
   const query = search.trim().toLowerCase()
 
-  const filteredProperties = useMemo(
-    () => properties.filter((property) => `${property.address} ${property.type} ${property.searchTerms}`.toLowerCase().includes(query)),
-    [query],
-  )
-  const filteredJobs = useMemo(
-    () => openJobs.filter((job) => `${job.property} ${job.title} ${job.status}`.toLowerCase().includes(query)),
-    [query],
-  )
-  const filteredTraders = useMemo(
-    () => traders.filter((trader) => `${trader.name} ${trader.trade}`.toLowerCase().includes(query)),
-    [query],
-  )
+  if (isPending) return <Box sx={{ minHeight: '100svh', display: 'grid', placeItems: 'center' }}><CircularProgress aria-label="Loading your portfolio" /></Box>
+  if (isError || !overview) return <Stack spacing={2} sx={{ p: 4 }}><Alert severity="error">{getErrorMessage(error, 'Could not load your portfolio.')}</Alert><Button startIcon={<RefreshCw size={18} />} onClick={() => void refetch()}>Try again</Button></Stack>
+
+  const properties = overview.properties
+  const filteredProperties = properties.filter((property) => `${property.address} ${property.propertyType ?? ''}`.toLowerCase().includes(query))
+  const filteredProjects = overview.projects.filter((project) => (!propertyFilter || project.propertyId === propertyFilter)
+    && `${project.location ?? ''} ${project.title} ${project.traderName ?? ''} ${STATUS_LABELS[project.status] ?? project.status}`.toLowerCase().includes(query))
+  const filteredJobs = filteredProjects.map((project) => ({ id: project.id, property: project.location ?? 'Property not set', title: project.title,
+    status: STATUS_LABELS[project.status] ?? project.status, due: project.completionDueOn ? formatDate(project.completionDueOn) : 'Not set', quotePence: project.acceptedQuotePence }))
+  const filteredTraders = overview.traders.filter((trader) => `${trader.name} ${trader.trade ?? ''}`.toLowerCase().includes(query))
+  const selectedProject = filteredProjects.find((project) => project.id === selectedProjectId) ?? filteredProjects[0]
+  const largestSpend = Math.max(1, ...properties.map((property) => property.spendPence))
+  const repairSpend = properties.map((property) => ({ id: property.id, property: property.address, amount: formatPence(property.spendPence), value: property.spendPence / largestSpend * 100 }))
+  const selectProject = (projectId: string) => { setPropertyFilter(''); setSearch(''); setSelectedProjectId(projectId); setEntryMode(null) }
 
   return (
     <Box sx={{ minHeight: '100svh', display: 'flex', bgcolor: '#FBFAF7' }}>
+      {propertyDialogOpen && <PropertyDialog onClose={() => setPropertyDialogOpen(false)} />}
+      <Dialog open={projectDialogOpen} onClose={() => setProjectDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>New property job</DialogTitle>
+        <DialogContent sx={{ pb: 3 }}>
+          {projectDialogOpen && <ProjectCreateForm title={null}
+            properties={[...properties].sort((first, second) => Number(second.id === propertyFilter) - Number(first.id === propertyFilter))}
+            onCreated={(project) => { selectProject(project.id); setProjectDialogOpen(false) }} />}
+        </DialogContent>
+      </Dialog>
+      {selectedProject && <ProjectEntryDialog key={`${selectedProject.id}-${entryMode}`} projectId={selectedProject.id} mode={entryMode} onClose={() => setEntryMode(null)} />}
       <Box
         component="aside"
         sx={{
@@ -270,7 +230,7 @@ export function LandlordDashboardPage() {
           }}
         >
           <Logo />
-          <Button variant="outlined" onClick={() => setMobileOpen(true)}>Menu</Button>
+          <IconButton aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={24} /></IconButton>
         </Box>
         <Box sx={{ maxWidth: 1500, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 2.5, md: 3.5 } }}>
           <Stack
@@ -285,7 +245,7 @@ export function LandlordDashboardPage() {
                 Your properties
               </Typography>
               <Typography sx={{ color: tokens.muted, fontSize: 14, mt: 0.5 }}>
-                3 properties · 3 open jobs · tax year 2026/27
+                {properties.length} properties · {overview.openJobs} open jobs · tax year {overview.taxYear}
               </Typography>
             </Box>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: { xs: '100%', lg: 'auto' } }}>
@@ -297,8 +257,8 @@ export function LandlordDashboardPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 sx={{ width: { xs: '100%', sm: 280 }, bgcolor: '#FFFFFF' }}
               />
-              <Button component={RouterLink} to="/documents" variant="contained" sx={{ whiteSpace: 'nowrap' }}>
-                + Add quote or invoice
+              <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setProjectDialogOpen(true)} sx={{ whiteSpace: 'nowrap' }}>
+                New property job
               </Button>
             </Stack>
           </Stack>
@@ -310,10 +270,16 @@ export function LandlordDashboardPage() {
           >
             <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1 }}>
               <Typography sx={{ fontSize: 13, color: tokens.body, lineHeight: 1.5 }}>
-                <strong>Compliance:</strong> 1 certificate due soon · 1 repair timer running · 1 property below EPC C
+                <strong>Compliance:</strong> {overview.certificatesDue} certificates due or expired · {overview.repairTimers} repair response timers · {overview.propertiesBelowEpcC} properties with recorded EPC below C
               </Typography>
-              <Link href="#compliance" sx={{ whiteSpace: 'nowrap', fontSize: 13 }}>Open Compliance hub →</Link>
             </Stack>
+            {overview.certificates.length === 0 ? <Typography sx={{ fontSize: 12, color: tokens.muted, mt: 1 }}>No certificates recorded</Typography> : (
+              <Stack spacing={0.75} sx={{ mt: 1.5 }}>
+                {overview.certificates.map((certificate) => <Typography key={certificate.id} sx={{ fontSize: 12, color: tokens.body }}>
+                  {certificate.address} · {certificate.certType.replaceAll('_', ' ').toUpperCase()} · {certificate.expiresOn ? `expires ${formatDate(certificate.expiresOn)}` : 'Expiry not set'}{certificate.epcRating ? ` · EPC ${certificate.epcRating}` : ''}
+                </Typography>)}
+              </Stack>
+            )}
           </Paper>
 
           <Box id="properties" sx={{ scrollMarginTop: 18, mb: 2.5 }}>
@@ -322,17 +288,17 @@ export function LandlordDashboardPage() {
               action={<Typography sx={{ color: tokens.muted, fontSize: 13 }}>{filteredProperties.length} shown</Typography>}
             />
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', xl: 'repeat(4, 1fr)' }, gap: 1.75 }}>
-              {filteredProperties.map((property) => <PropertyTile key={property.id} property={property} />)}
+              {filteredProperties.map((property) => <PropertyTile key={property.id} property={property} onSelect={() => { setPropertyFilter(property.id); setSelectedProjectId(null); setSearch(''); setEntryMode(null) }} />)}
               <Button
-                component={RouterLink}
-                to="/projects/new"
+                onClick={() => setPropertyDialogOpen(true)}
+                startIcon={<Building2 size={20} />}
                 variant="outlined"
-                sx={{ minHeight: 200, borderStyle: 'dashed', borderRadius: '8px', color: tokens.ink, '&:hover': { borderStyle: 'dashed' } }}
+                sx={{ minHeight: 160, borderStyle: 'dashed', borderRadius: '8px', color: tokens.ink, '&:hover': { borderStyle: 'dashed' } }}
               >
-                + Add property
+                Add property
               </Button>
               {filteredProperties.length === 0 && (
-                <Typography sx={{ gridColumn: '1 / -1', py: 3, color: tokens.muted }}>No properties match “{search}”.</Typography>
+                <Typography sx={{ gridColumn: '1 / -1', py: 3, color: tokens.muted }}>{properties.length ? `No properties match "${search}".` : 'No properties yet'}</Typography>
               )}
             </Box>
           </Box>
@@ -341,16 +307,12 @@ export function LandlordDashboardPage() {
             <Paper id="actions" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderColor: tokens.ink, borderRadius: '8px' }}>
               <SectionHeading title="Action Centre · needs your attention" />
               <Stack spacing={1.25}>
-                {attentionItems.map((item) => (
-                  <Box key={item.title} sx={{ border: `1px solid ${tokens.border}`, borderRadius: '8px', p: 1.75, bgcolor: '#FFFFFF' }}>
-                    <Typography sx={{ fontSize: 10, letterSpacing: '0.04em', fontWeight: 800, color: tokens.muted, mb: 0.5 }}>
-                      {item.label}
-                    </Typography>
+                {overview.actions.length === 0 && <Typography sx={{ fontSize: 13, color: tokens.muted }}>No open actions</Typography>}
+                {overview.actions.map((item) => (
+                  <Box key={item.id} sx={{ borderBottom: `1px solid ${tokens.border}`, py: 1.5 }}>
                     <Typography sx={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4 }}>{item.title}</Typography>
                     <Typography sx={{ fontSize: 12, color: tokens.body, mt: 0.5, mb: 1.25 }}>{item.detail}</Typography>
-                    <Button component={RouterLink} to={item.to} variant={item.action === 'Review invoice' ? 'contained' : 'outlined'} size="small">
-                      {item.action}
-                    </Button>
+                    {item.projectId && <Button component="a" href="#jobs" onClick={() => selectProject(item.projectId!)} variant="outlined" size="small">Open job</Button>}
                   </Box>
                 ))}
               </Stack>
@@ -359,24 +321,22 @@ export function LandlordDashboardPage() {
             <Stack spacing={2.25}>
               <Paper id="tax" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '8px' }}>
                 <SectionHeading
-                  title="Repair costs this tax year"
-                  action={<Typography sx={{ color: tokens.muted, fontSize: 12 }}>2026/27</Typography>}
+                  title="Recorded payments this tax year"
+                  action={<Typography sx={{ color: tokens.muted, fontSize: 12 }}>{overview.taxYear}</Typography>}
                 />
-                <Typography sx={{ fontSize: 30, lineHeight: 1.1, fontWeight: 750, mb: 2 }}>£6,845</Typography>
+                <Typography sx={{ fontSize: 30, lineHeight: 1.1, fontWeight: 750, mb: 2 }}>{formatPence(overview.paidThisTaxYearPence)}</Typography>
                 <Stack spacing={1.25}>
                   {repairSpend.map((item) => (
-                    <Stack key={item.property} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Typography sx={{ width: 100, flexShrink: 0, color: tokens.body, fontSize: 12 }}>{item.property}</Typography>
+                    <Stack key={item.id} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                      <Typography sx={{ width: 100, flexShrink: 0, color: tokens.body, fontSize: 12, overflowWrap: 'anywhere' }}>{item.property}</Typography>
                       <Box sx={{ flex: 1, height: 10, bgcolor: '#F1EEE8', borderRadius: 5, overflow: 'hidden' }}>
                         <Box sx={{ width: `${item.value}%`, height: '100%', bgcolor: tokens.orange, borderRadius: 5 }} />
                       </Box>
-                      <Typography sx={{ width: 52, textAlign: 'right', fontWeight: 700, fontSize: 12 }}>{item.amount}</Typography>
+                      <Typography sx={{ textAlign: 'right', fontWeight: 700, fontSize: 12, flexShrink: 0 }}>{item.amount}</Typography>
                     </Stack>
                   ))}
                 </Stack>
-                <Button component={RouterLink} to="/plans" variant="outlined" size="small" sx={{ mt: 2 }}>
-                  Export for tax return / accountant
-                </Button>
+                <Typography sx={{ mt: 2, fontSize: 12, color: tokens.muted }}>Confirmed repair-category payments: {formatPence(overview.repairSpendPence)}</Typography>
               </Paper>
 
               <Paper id="traders" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '8px', scrollMarginTop: 16 }}>
@@ -384,30 +344,37 @@ export function LandlordDashboardPage() {
                 <Stack>
                   {filteredTraders.map((trader, index) => (
                     <Stack
-                      key={trader.name}
+                      key={trader.id}
                       direction={{ xs: 'column', sm: 'row' }}
                       sx={{ py: 1.2, gap: 0.5, justifyContent: 'space-between', borderBottom: index === filteredTraders.length - 1 ? 0 : `1px solid ${tokens.border}` }}
                     >
                       <Box>
                         <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{trader.name}</Typography>
-                        <Typography sx={{ fontSize: 11, color: tokens.muted }}>{trader.trade} · {trader.jobs} jobs</Typography>
+                        <Typography sx={{ fontSize: 11, color: tokens.muted }}>{trader.trade ?? 'Trade not recorded'} · {trader.jobs} {trader.jobs === 1 ? 'job' : 'jobs'}</Typography>
                       </Box>
-                      <Typography sx={{ fontSize: 12, color: trader.issues.startsWith('1') ? tokens.orangeDark : tokens.muted }}>
-                        {trader.issues}
+                      <Typography sx={{ fontSize: 12, color: trader.invoicesToReview ? tokens.orangeDark : tokens.muted }}>
+                        {trader.invoicesToReview ? `${trader.invoicesToReview} ${trader.invoicesToReview === 1 ? 'invoice' : 'invoices'} to review` : 'No invoices to review'}
                       </Typography>
                     </Stack>
                   ))}
-                  {filteredTraders.length === 0 && <Typography sx={{ py: 2, color: tokens.muted, fontSize: 13 }}>No traders match “{search}”.</Typography>}
+                  {filteredTraders.length === 0 && <Typography sx={{ py: 2, color: tokens.muted, fontSize: 13 }}>{query ? `No traders match "${search}".` : 'No traders yet'}</Typography>}
                 </Stack>
               </Paper>
+              <UpcomingEvents reminders={overview.events} completionDueOn={null} />
+              <MessagesCard />
             </Stack>
           </Box>
 
-          <Paper id="jobs" variant="outlined" sx={{ mt: 2.25, p: { xs: 2, sm: 2.5 }, borderRadius: '8px', scrollMarginTop: 16 }}>
+          <Box id="jobs" sx={{ mt: 3, scrollMarginTop: 80 }}>
             <SectionHeading
-              title="Open jobs"
-              action={<Button component={RouterLink} to="/quotes" variant="outlined" size="small">View all jobs</Button>}
+              title="Jobs & invoices"
+              action={<Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setProjectDialogOpen(true)}>New job</Button>}
             />
+            <TextField label="Filter by property" select size="small" fullWidth value={propertyFilter}
+              onChange={(event) => { setPropertyFilter(event.target.value); setSelectedProjectId(null); setEntryMode(null) }} sx={{ mb: 2, maxWidth: 420 }}>
+              <MenuItem value="">All properties</MenuItem>
+              {properties.map((property) => <MenuItem key={property.id} value={property.id}>{property.address}</MenuItem>)}
+            </TextField>
             <Box sx={{ overflowX: 'auto' }}>
               <Box component="table" sx={{ width: '100%', minWidth: 640, borderCollapse: 'collapse', textAlign: 'left' }}>
                 <Box component="thead">
@@ -421,21 +388,42 @@ export function LandlordDashboardPage() {
                 </Box>
                 <Box component="tbody">
                   {filteredJobs.map((job) => (
-                    <Box component="tr" key={job.title} sx={{ '& td': { py: 1.5, px: 1, borderBottom: `1px solid ${tokens.border}`, fontSize: 13 } }}>
-                      <Box component="td" sx={{ fontWeight: 700 }}>{job.title}</Box>
+                    <Box component="tr" key={job.id} sx={{ bgcolor: selectedProject?.id === job.id ? tokens.cream : 'transparent', '& td': { py: 1.5, px: 1, borderBottom: `1px solid ${tokens.border}`, fontSize: 13 } }}>
+                      <Box component="td" sx={{ fontWeight: 700 }}><Button variant="text" size="small" onClick={() => { setSelectedProjectId(job.id); setEntryMode(null) }} sx={{ p: 0, minHeight: 36, textAlign: 'left' }}>{job.title}</Button></Box>
                       <Box component="td">{job.property}</Box>
                       <Box component="td"><Chip label={job.status} size="small" sx={{ height: 24, bgcolor: tokens.orangeSoft, color: tokens.orangeDark, fontSize: 11 }} /></Box>
                       <Box component="td" sx={{ whiteSpace: 'nowrap' }}>{job.due}</Box>
-                      <Box component="td" sx={{ textAlign: 'right', fontWeight: 700 }}>{formatPence(job.quotePence)}</Box>
+                      <Box component="td" sx={{ textAlign: 'right', fontWeight: 700 }}>{job.quotePence === null ? 'Not recorded' : formatPence(job.quotePence)}</Box>
                     </Box>
                   ))}
                   {filteredJobs.length === 0 && (
-                    <Box component="tr"><Box component="td" colSpan={5} sx={{ py: 2, color: tokens.muted, fontSize: 13 }}>No jobs match “{search}”.</Box></Box>
+                    <Box component="tr"><Box component="td" colSpan={5} sx={{ py: 2, color: tokens.muted, fontSize: 13 }}>{query ? `No jobs match "${search}".` : 'No jobs for this selection'}</Box></Box>
                   )}
                 </Box>
               </Box>
             </Box>
-          </Paper>
+            {selectedProject && (
+              <Stack spacing={2.5} sx={{ mt: 3 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}>
+                  <Box>
+                    <Typography component="h2" sx={{ fontSize: 21, fontWeight: 750 }}>{selectedProject.title}</Typography>
+                    <Typography sx={{ fontSize: 13, color: tokens.muted }}>{selectedProject.location ?? 'Property not set'} · {selectedProject.traderName ?? 'Trader not recorded'}</Typography>
+                  </Box>
+                  <Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>Record payment</Button>
+                </Stack>
+                {selectedProject.stage && <ProjectProgress stage={selectedProject.stage} />}
+                {(selectedProject.stage === 'quote_accepted' || selectedProject.stage === 'deposit_paid') && <StartWorkButton projectId={selectedProject.id} />}
+                <MoneySummary project={selectedProject} />
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', xl: '1.2fr 1fr' }, gap: 2.5, alignItems: 'start' }}>
+                  <InvoiceCheckCard key={selectedProject.id} project={selectedProject} />
+                  <SectionCard title="Agreed changes" action={<Button size="small" variant="outlined" startIcon={<Plus size={16} />} onClick={() => setEntryMode('change')}>Log a change</Button>}>
+                    {selectedProject.changes.length === 0 && <Typography sx={{ fontSize: 13, color: tokens.muted }}>No agreed changes</Typography>}
+                    <RowList rows={selectedProject.changes.map((change) => ({ id: change.id, label: `${change.description} · ${formatDate(change.agreedOn)}`, value: <strong style={{ whiteSpace: 'nowrap' }}>{formatSignedPence(change.amountPence)}</strong> }))} />
+                  </SectionCard>
+                </Box>
+              </Stack>
+            )}
+          </Box>
         </Box>
       </Box>
     </Box>

@@ -5,7 +5,7 @@ import { Play, Plus, Save } from 'lucide-react'
 
 import { AppShell } from '../../../components/AppShell'
 import { getErrorMessage } from '../../../lib/api'
-import type { AgreedChange, PaymentCreate } from '../api'
+import type { AgreedChange, PaymentCreate, Project } from '../api'
 import { useCreateProject, useProjectActions } from '../hooks'
 
 function penceFromInput(value: FormDataEntryValue | null): number {
@@ -22,9 +22,12 @@ const today = () => {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
-export function ProjectCreateForm() {
+export function ProjectCreateForm({ properties, onCreated, title = 'Start a project' }: {
+  properties?: { id: string; address: string }[]; onCreated?: (project: Project) => void; title?: string | null
+} = {}) {
   const mutation = useCreateProject()
   const navigate = useNavigate()
+  const [propertyId, setPropertyId] = useState(properties?.[0]?.id ?? '')
   const [validationError, setValidationError] = useState('')
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -32,21 +35,28 @@ export function ProjectCreateForm() {
     setValidationError('')
     try {
       mutation.mutate({
-        title: String(form.get('title')), location: String(form.get('location')), traderName: String(form.get('traderName')),
+        propertyId: propertyId || undefined,
+        title: String(form.get('title')), location: properties?.find((property) => property.id === propertyId)?.address ?? String(form.get('location')), traderName: String(form.get('traderName')),
         quoteScope: String(form.get('quoteScope')), acceptedQuotePence: penceFromInput(form.get('amount')),
         startedOn: String(form.get('startedOn')) || null, completionDueOn: String(form.get('completionDueOn')) || null,
-      }, { onSuccess: () => navigate('/overview') })
+      }, { onSuccess: (project) => onCreated ? onCreated(project) : navigate('/overview') })
     } catch (error) {
       setValidationError(error instanceof Error ? error.message : 'Check the amount.')
     }
   }
   return (
     <Stack component="form" spacing={2} onSubmit={submit} sx={{ maxWidth: 620 }}>
-      <Typography variant="h1">Start a project</Typography>
+      {title && <Typography variant="h1">{title}</Typography>}
       {validationError && <Alert severity="error">{validationError}</Alert>}
       {mutation.isError && <Alert severity="error">{getErrorMessage(mutation.error)}</Alert>}
       <TextField label="Project title" name="title" required slotProps={{ htmlInput: { maxLength: 200 } }} />
-      <TextField label="Property address" name="location" required />
+      {properties && properties.length > 0 && (
+        <TextField label="Property" select value={propertyId} onChange={(event) => setPropertyId(event.target.value)}>
+          {properties.map((property) => <MenuItem key={property.id} value={property.id}>{property.address}</MenuItem>)}
+          <MenuItem value="">New property</MenuItem>
+        </TextField>
+      )}
+      {!propertyId && <TextField label="Property address" name="location" required />}
       <TextField label="Trader name" name="traderName" required />
       <TextField label="Accepted quote scope" name="quoteScope" required multiline minRows={4} />
       <TextField label="Accepted quote total (GBP, including VAT)" name="amount" type="number" required
