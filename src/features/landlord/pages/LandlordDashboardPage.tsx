@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link as RouterLink, useNavigate } from 'react-router'
 import {
   Alert,
   Box,
@@ -45,12 +45,17 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 const sections = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'properties', label: 'Properties' },
-  { id: 'jobs', label: 'Jobs & invoices' },
-  { id: 'traders', label: 'Traders' },
-  { id: 'compliance', label: 'Compliance hub' },
-  { id: 'tax', label: 'Tax & exports' },
+  { href: '#overview', label: 'Overview' },
+  { href: '#properties', label: 'Properties' },
+  { href: '#jobs', label: 'Jobs & invoices' },
+  { to: '/messages', label: 'Messages' },
+  { to: '/quotes', label: 'Quotes & comparison' },
+  { to: '/documents', label: 'Documents' },
+  { to: '/reminders', label: 'Reminders' },
+  { to: '/traders', label: 'Traders' },
+  { to: '/compliance', label: 'Compliance hub' },
+  { to: '/tax', label: 'Tax & exports' },
+  { to: '/plans', label: 'Plans & billing' },
 ]
 
 function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
@@ -80,9 +85,8 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
         <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           {sections.map((section, index) => (
             <ListItemButton
-              key={section.id}
-              component="a"
-              href={`#${section.id}`}
+              key={section.label}
+              {...('to' in section ? { component: RouterLink, to: section.to } : { component: 'a', href: section.href })}
               onClick={onNavigate}
               sx={{
                 borderRadius: '8px',

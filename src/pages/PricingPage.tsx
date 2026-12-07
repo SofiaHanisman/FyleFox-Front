@@ -2,50 +2,50 @@ import { Link as RouterLink } from 'react-router'
 import { Box, Button, Container, Link, Paper, Stack, Typography } from '@mui/material'
 
 import { Logo } from '../features/auth/components/AuthLayout'
+import { PRICE_NOTE } from '../features/plans/catalog'
 import { tokens } from '../theme'
 
 const homeownerPlans = [
   {
     id: 'free-summary',
-    eyebrow: 'Homeowners',
-    name: 'Free summary',
-    price: '£0',
-    period: 'Free',
-    points: ['Drop in a photo, PDF or email', 'Plain-English summary', 'UK price-check verdict', 'Top three things to ask'],
-    action: 'Create a free account',
+    eyebrow: 'Homeowners, landlords and individuals',
+    name: 'Quote Check',
+    price: 'Free',
+    period: '',
+    points: ['2-document drop-in upload (photo, PDF, email)', 'Side-by-side summary table', 'UK price check verdict', 'Top 3 things to ask'],
+    action: 'Check a quote',
     href: '/free-summary',
   },
   {
-    id: 'quote-check',
-    eyebrow: 'Homeowners · quote stage',
-    name: 'Quote Check & Trader Check',
-    price: '£6.99',
-    period: 'one-off · 30 days',
+    id: 'quote-ai',
+    eyebrow: 'Stuck in negotiation',
+    name: 'QuoteAI',
+    price: '£8.99',
+    period: '7-day non-recurring plan',
     points: [
-      'Line-by-line comparison against typical prices',
-      'Clarify and negotiate with your trader',
-      'Gas Safe, Companies House and trade-body checks',
-      'Unlimited re-checks and replies read for you',
-      'Before-you-sign pack',
+      'Up to 4 document upload',
+      'Full line-by-line comparison and categorisation',
+      'AI clarification and negotiation messages written and sent in-app (email/SMS integration)',
+      'Trader checks (Gas Safe, Companies House, trade body)',
+      'Unlimited re-checks',
     ],
-    action: 'Get started',
+    action: 'Get QuoteAI',
     href: '/register?account_type=homeowner',
   },
   {
     id: 'project-pass',
-    eyebrow: 'Homeowners · whole job',
+    eyebrow: 'Job in progress',
     name: 'Project Pass',
-    price: '£14.99',
-    period: 'for 3 months',
-    badge: 'Best value',
+    price: '£11.99',
+    period: '/month',
+    badge: 'Best for a live job',
     points: [
-      'Everything in Quote Check & Trader Check',
-      'Project dashboard and message inbox',
-      'Job tracker and agreed-change log',
-      'Final invoice check before you pay',
-      'Deposit, completion and warranty reminders',
+      'Everything above',
+      'Project dashboard (limited to 1 property)',
+      'Message inbox',
+      'Log of agreed changes',
+      'AI final invoice check and reminders',
     ],
-    note: 'One payment, no auto-renew. Extend an over-running job for £4.99/month.',
     action: 'Choose Project Pass',
     href: '/register?account_type=homeowner',
     featured: true,
@@ -57,31 +57,32 @@ const landlordPlans = [
     id: 'landlord',
     name: 'Landlord',
     price: '£14.99',
-    period: '/ month',
+    period: '/month',
     points: [
+      'Everything above',
+      'Manage up to 10 properties',
       'Unlimited quote and invoice checks',
-      'Everything organised by property',
-      'Trader price history',
-      'Basic certificate reminders',
-      'Repair-cost export for tax',
+      'Supplier and trader price history',
+      'Basic certificate and renewal reminders',
+      'Expense export for tax',
     ],
-    action: 'Start free trial',
+    action: 'Choose Landlord',
     href: '/register?account_type=landlord',
   },
   {
     id: 'landlord-pro',
     name: 'Landlord Pro',
-    price: '£24.99',
-    period: '/ month · everything in Landlord, plus',
+    price: '£34.99',
+    period: '/month · everything in Landlord, with unlimited properties',
     badge: 'Compliance hub included',
     points: [
-      ['Smart certificate vault', 'Track gas safety, EICR and EPC expiry dates and renewal quotes.'],
-      ['Repair response timers', 'Deadline countdowns and an evidence trail for tenant reports.'],
-      ['Landlord records', 'Property, safety and contact details kept export-ready.'],
+      ['Certificate vault', 'Track gas safety, EICR and EPC expiry dates and renewals.'],
+      ['Repair response timers', 'Deadline countdowns and an evidence trail for repair reports.'],
+      ['Landlord database and ombudsman readiness', 'Property, safety and contact records kept export-ready.'],
       ['EPC C planner', 'Plan upgrades and track spend property by property.'],
     ],
-    extras: ['Tenant photo repair reporting', 'Trader scorecards', 'Tax-ready expense categories', 'Extra users for partners or accountants'],
-    action: 'Start Pro free trial',
+    extras: ['Repair reporting from tenants or staff', 'Supplier scorecards', 'MTD-ready expense categories', 'Extra users'],
+    action: 'Choose Landlord Pro',
     href: '/register?account_type=landlord',
     featured: true,
   },
@@ -89,8 +90,8 @@ const landlordPlans = [
 
 const questions = [
   {
-    title: 'Report or Project Pass: which do I need?',
-    answer: 'Choose a report if you only need help understanding or comparing quotes. Choose Project Pass if you want support through the job and a final invoice check.',
+    title: 'QuoteAI or Project Pass: which do I need?',
+    answer: 'Choose QuoteAI if you are comparing quotes or negotiating. Choose Project Pass once a job is in progress and you want a project dashboard and a final invoice check.',
   },
   {
     title: 'Where do your typical prices come from?',
@@ -101,8 +102,8 @@ const questions = [
     answer: 'The hub helps organise certificate dates, repair response timers and property records. It supports your record keeping and is not legal advice.',
   },
   {
-    title: 'Will Project Pass renew automatically?',
-    answer: 'No. Project Pass is a one-off payment for three months. You can choose to extend if your job is still underway.',
+    title: 'Will QuoteAI renew automatically?',
+    answer: 'No. QuoteAI is a 7-day non-recurring plan. Project Pass and the landlord plans are monthly.',
   },
 ]
 
@@ -194,12 +195,6 @@ export function PricingPage() {
                   <Typography component="h3" sx={{ fontSize: 19, lineHeight: 1.3, fontWeight: 750 }}>{plan.name}</Typography>
                   <Price value={plan.price} period={plan.period} />
                   <CheckList points={plan.points} />
-                  {plan.note && <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>{plan.note}</Typography>}
-                  {plan.id === 'quote-check' && (
-                    <Typography sx={{ color: tokens.orangeDark, fontSize: 12, fontWeight: 650, lineHeight: 1.45 }}>
-                      Money-back promise: if there’s nothing worth asking or saving, request a full refund.
-                    </Typography>
-                  )}
                   <Button component={RouterLink} to={plan.href} variant={plan.featured ? 'contained' : 'outlined'} fullWidth sx={{ mt: 'auto' }}>
                     {plan.action}
                   </Button>
@@ -262,7 +257,7 @@ export function PricingPage() {
                 ))}
               </Box>
               <Typography sx={{ mt: 2, color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
-                Compliance features support record keeping and are not legal advice. Rules and guidance may change.
+                {PRICE_NOTE} Compliance features support record keeping and are not legal advice. Rules and guidance may change.
               </Typography>
             </Box>
           </Container>

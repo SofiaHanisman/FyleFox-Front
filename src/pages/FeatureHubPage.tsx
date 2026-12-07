@@ -32,7 +32,7 @@ const features = [
   { title: 'Traders', description: 'Your contractors and trade history', to: '/traders', icon: Wrench },
   { title: 'Compliance hub', description: 'Certificates and repair deadlines', to: '/compliance', icon: ShieldCheck },
   { title: 'Tax & exports', description: 'Repair costs and records', to: '/tax', icon: ReceiptText },
-  { title: 'Plans & billing', description: 'Compare plans and pricing', to: '/pricing', icon: CreditCard },
+  { title: 'Plans & billing', description: 'Compare plans and pricing', to: '/plans', icon: CreditCard },
   { title: 'Start a project', description: 'Set up a new property job', to: '/projects/new', icon: Plus },
 ]
 

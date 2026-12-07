@@ -24,6 +24,10 @@ const NAV = [
   { to: '/quotes', label: 'Quotes & comparison' },
   { to: '/documents', label: 'Documents' },
   { to: '/reminders', label: 'Reminders' },
+  { to: '/compliance', label: 'Compliance hub', landlordOnly: true },
+  { to: '/traders', label: 'Traders', landlordOnly: true },
+  { to: '/tax', label: 'Tax & exports', landlordOnly: true },
+  { to: '/plans', label: 'Plans & billing' },
 ]
 
 function MenuIcon() {
@@ -50,12 +54,12 @@ function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
 
       <Box component="nav" aria-label="Project">
         <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.landlordOnly || user?.account_type === 'landlord').map((item) => (
             <ListItemButton
               key={item.to}
               component={NavLink}
               to={item.to}
-              end={item.end}
+              end={'end' in item ? item.end : undefined}
               onClick={onNavigate}
               sx={{
                 borderRadius: '8px',

@@ -20,13 +20,15 @@ import {
 } from 'lucide-react'
 
 import { Logo } from '../features/auth/components/AuthLayout'
+import { usePlan } from '../features/plans/hooks'
 import { getQuoteSummary, type QuoteSummary } from '../features/quotes/api'
 import { getErrorMessage } from '../lib/api'
 import { tokens } from '../theme'
 
 const MAX_TOTAL_SIZE = 14 * 1024 * 1024
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024
-const MAX_FILES = 5
+const MAX_FILES_FREE = 2
+const MAX_FILES_QUOTE_AI = 4
 
 const steps = ['Drop in quotes', 'Free summary', 'Take action']
 
@@ -94,6 +96,8 @@ function isSupportedFile(file: File) {
 }
 
 export function FreeSummaryPage() {
+  const { data: plan } = usePlan()
+  const maxFiles = plan?.entitlements.quoteAi ? MAX_FILES_QUOTE_AI : MAX_FILES_FREE
   const fileInput = useRef<HTMLInputElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
@@ -120,8 +124,8 @@ export function FreeSummaryPage() {
         rejected.push(`${file.name}: the file is empty.`)
       } else if ((file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp)$/i.test(file.name)) && file.size > MAX_IMAGE_SIZE) {
         rejected.push(`${file.name}: photos must be 5 MB or smaller.`)
-      } else if (files.length + accepted.length >= MAX_FILES) {
-        rejected.push(`Add up to ${MAX_FILES} quotes at a time.`)
+      } else if (files.length + accepted.length >= maxFiles) {
+        rejected.push(`Add up to ${maxFiles} quotes at a time${maxFiles === MAX_FILES_FREE ? '. QuoteAI allows up to 4' : ''}.`)
       } else if (totalSize + file.size > MAX_TOTAL_SIZE) {
         rejected.push('These files are too large together. The limit is 14 MB.')
       } else {
@@ -414,7 +418,7 @@ export function FreeSummaryPage() {
               )}
 
               <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1, pt: 0.5, borderTop: `1px solid ${tokens.border}` }}>
-                <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>Up to 5 files, 14 MB total · photos up to 5 MB</Typography>
+                <Typography sx={{ color: tokens.muted, fontSize: 11.5 }}>Up to {maxFiles} files, 14 MB total · photos up to 5 MB</Typography>
                 <Button
                   variant="contained"
                   size="medium"
