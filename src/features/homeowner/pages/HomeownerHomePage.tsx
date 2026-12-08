@@ -4,6 +4,7 @@ import { Plus, Wallet } from 'lucide-react'
 import { Alert, Box, Button, CircularProgress, Link, Stack, Typography } from '@mui/material'
 
 import { AppShell } from '../../../components/AppShell'
+import { PageHeader } from '../../../components/PageLayout'
 import { getErrorMessage } from '../../../lib/api'
 import { formatDate, formatSignedPence } from '../../../lib/format'
 import { tokens } from '../../../theme'
@@ -43,9 +44,9 @@ export function HomeownerHomePage() {
   if (!project) {
     return (
       <AppShell>
+        <PageHeader title="Start your first project" subtitle="Add the quote you accepted to track changes, payments and the final invoice." />
         <Stack spacing={3}>
-          <Typography sx={{ color: tokens.muted }}>No projects yet</Typography>
-          <ProjectCreateForm />
+          <ProjectCreateForm title={null} />
           <MessagesCard />
         </Stack>
       </AppShell>
@@ -55,26 +56,13 @@ export function HomeownerHomePage() {
   return (
     <AppShell>
       <ProjectEntryDialog key={`${project.id}-${entryMode}`} projectId={project.id} mode={entryMode} onClose={() => setEntryMode(null)} />
+      <PageHeader
+        eyebrow="Current project"
+        title={`${project.title}${project.location ? ` · ${project.location}` : ''}`}
+        subtitle={`${project.traderName ? `With ${project.traderName}` : 'Trader not recorded'} · ${project.startedOn ? `started ${formatDate(project.startedOn)}` : 'Start date not set'} · ${project.completionDueOn ? `due to finish ${formatDate(project.completionDueOn)}` : 'Completion date not set'}`}
+        actions={<Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>Record payment</Button>}
+      />
       <Stack spacing={3}>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.5}
-          sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'flex-end' } }}
-        >
-          <Stack spacing={0.5}>
-            <Typography variant="h1">
-              {project.title}{project.location ? ` · ${project.location}` : ''}
-            </Typography>
-            <Typography sx={{ fontSize: 15, color: tokens.muted }}>
-              {project.traderName ? `With ${project.traderName}` : 'Trader not recorded'} · {project.startedOn ? `started ${formatDate(project.startedOn)}` : 'Start date not set'} · {' '}
-              {project.completionDueOn ? `due to finish ${formatDate(project.completionDueOn)}` : 'Completion date not set'}
-            </Typography>
-          </Stack>
-          <Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>
-            Record payment
-          </Button>
-        </Stack>
-
         {project.stage && <ProjectProgress stage={project.stage} />}
         {(project.stage === 'quote_accepted' || project.stage === 'deposit_paid') && <StartWorkButton projectId={project.id} />}
         <MoneySummary project={project} />
@@ -117,7 +105,7 @@ export function HomeownerHomePage() {
                 Track every job across your properties with the Landlord plan.
               </Typography>
               <Link component={RouterLink} to="/plans" sx={{ display: 'inline-block', py: 1 }}>
-                See Landlord plan · £9.99/month →
+                See Landlord plan · £14.99/month →
               </Link>
             </Box>
           </Stack>

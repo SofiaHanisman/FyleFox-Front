@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router'
+import { Link as RouterLink } from 'react-router'
 import {
   Alert,
   Box,
@@ -9,20 +9,17 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
-  Drawer,
-  IconButton,
-  List,
-  ListItemButton,
   MenuItem,
   Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material'
-import { Building2, Menu, Plus, RefreshCw, Wallet } from 'lucide-react'
+import { Building2, Plus, RefreshCw, Wallet } from 'lucide-react'
 
-import { Logo } from '../../auth/components/AuthLayout'
-import { useCurrentUser, useLogout } from '../../auth/hooks'
+import { AppShell } from '../../../components/AppShell'
+import { PageHeader, Panel, StatCard, StatRow } from '../../../components/PageLayout'
+import { useCurrentUser } from '../../auth/hooks'
 import { formatDate, formatPence, formatSignedPence } from '../../../lib/format'
 import { getErrorMessage } from '../../../lib/api'
 import { tokens } from '../../../theme'
@@ -37,86 +34,9 @@ import type { PropertySummary } from '../api'
 import { useLandlordOverview } from '../hooks'
 import { PropertyDialog } from '../components/PropertyDialog'
 
-const SIDEBAR_WIDTH = 250
-
 const STATUS_LABELS: Record<string, string> = {
   requesting_quotes: 'Requesting quotes', comparing: 'Comparing quotes', agreed: 'Quote accepted',
   in_progress: 'In progress', invoiced: 'Final invoice', paid: 'Paid', closed: 'Closed', cancelled: 'Cancelled',
-}
-
-const sections = [
-  { href: '#overview', label: 'Overview' },
-  { href: '#properties', label: 'Properties' },
-  { href: '#jobs', label: 'Jobs & invoices' },
-  { to: '/messages', label: 'Messages' },
-  { to: '/quotes', label: 'Quotes & comparison' },
-  { to: '/documents', label: 'Documents' },
-  { to: '/reminders', label: 'Reminders' },
-  { to: '/traders', label: 'Traders' },
-  { to: '/compliance', label: 'Compliance hub' },
-  { to: '/tax', label: 'Tax & exports' },
-  { to: '/plans', label: 'Plans & billing' },
-]
-
-function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
-  const { data: user } = useCurrentUser()
-  const logoutMutation = useLogout()
-  const navigate = useNavigate()
-
-  const handleLogout = () =>
-    logoutMutation.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
-
-  return (
-    <Stack sx={{ height: '100%', p: 2.25 }}>
-      <Box sx={{ px: 0.75, mb: 3 }}>
-        <Logo />
-      </Box>
-      <Button
-        component="a"
-        href="#jobs"
-        variant="contained"
-        fullWidth
-        onClick={onNavigate}
-        sx={{ justifyContent: 'flex-start', mb: 3 }}
-      >
-        Jobs & invoices
-      </Button>
-      <Box component="nav" aria-label="Landlord dashboard">
-        <List disablePadding sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-          {sections.map((section, index) => (
-            <ListItemButton
-              key={section.label}
-              {...('to' in section ? { component: RouterLink, to: section.to } : { component: 'a', href: section.href })}
-              onClick={onNavigate}
-              sx={{
-                borderRadius: '8px',
-                py: 1.15,
-                fontSize: 14,
-                color: tokens.ink,
-                bgcolor: index === 0 ? tokens.orangeSoft : 'transparent',
-                fontWeight: index === 0 ? 700 : 500,
-                '&:hover': { bgcolor: tokens.cream },
-              }}
-            >
-              {section.label}
-            </ListItemButton>
-          ))}
-        </List>
-      </Box>
-      <Box sx={{ flex: 1 }} />
-      <Box sx={{ borderTop: `1px solid ${tokens.border}`, pt: 2 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 14 }} noWrap>
-          {user?.full_name ?? 'Your account'}
-        </Typography>
-        <Typography sx={{ fontSize: 12, color: tokens.muted, mb: 1.25 }} noWrap>
-          {user?.email}
-        </Typography>
-        <Button variant="outlined" fullWidth onClick={handleLogout} disabled={logoutMutation.isPending}>
-          Log out
-        </Button>
-      </Box>
-    </Stack>
-  )
 }
 
 function PropertyTile({ property, onSelect }: { property: PropertySummary; onSelect: () => void }) {
@@ -157,7 +77,6 @@ function SectionHeading({ title, action }: { title: string; action?: ReactNode }
 export function LandlordDashboardPage() {
   const { data: user } = useCurrentUser()
   const { data: overview, isPending, isError, error, refetch } = useLandlordOverview()
-  const [mobileOpen, setMobileOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [propertyFilter, setPropertyFilter] = useState('')
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null)
@@ -166,8 +85,8 @@ export function LandlordDashboardPage() {
   const [entryMode, setEntryMode] = useState<'change' | 'payment' | null>(null)
   const query = search.trim().toLowerCase()
 
-  if (isPending) return <Box sx={{ minHeight: '100svh', display: 'grid', placeItems: 'center' }}><CircularProgress aria-label="Loading your portfolio" /></Box>
-  if (isError || !overview) return <Stack spacing={2} sx={{ p: 4 }}><Alert severity="error">{getErrorMessage(error, 'Could not load your portfolio.')}</Alert><Button startIcon={<RefreshCw size={18} />} onClick={() => void refetch()}>Try again</Button></Stack>
+  if (isPending) return <AppShell><Box sx={{ display: 'grid', placeItems: 'center', py: 12 }}><CircularProgress aria-label="Loading your portfolio" /></Box></AppShell>
+  if (isError || !overview) return <AppShell><Stack spacing={2}><Alert severity="error">{getErrorMessage(error, 'Could not load your portfolio.')}</Alert><Button startIcon={<RefreshCw size={18} />} onClick={() => void refetch()} sx={{ alignSelf: 'flex-start' }}>Try again</Button></Stack></AppShell>
 
   const properties = overview.properties
   const filteredProperties = properties.filter((property) => `${property.address} ${property.propertyType ?? ''}`.toLowerCase().includes(query))
@@ -182,7 +101,7 @@ export function LandlordDashboardPage() {
   const selectProject = (projectId: string) => { setPropertyFilter(''); setSearch(''); setSelectedProjectId(projectId); setEntryMode(null) }
 
   return (
-    <Box sx={{ minHeight: '100svh', display: 'flex', bgcolor: '#FBFAF7' }}>
+    <AppShell>
       {propertyDialogOpen && <PropertyDialog onClose={() => setPropertyDialogOpen(false)} />}
       <Dialog open={projectDialogOpen} onClose={() => setProjectDialogOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>New property job</DialogTitle>
@@ -193,100 +112,41 @@ export function LandlordDashboardPage() {
         </DialogContent>
       </Dialog>
       {selectedProject && <ProjectEntryDialog key={`${selectedProject.id}-${entryMode}`} projectId={selectedProject.id} mode={entryMode} onClose={() => setEntryMode(null)} />}
-      <Box
-        component="aside"
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width: SIDEBAR_WIDTH,
-          flexShrink: 0,
-          borderRight: `1px solid ${tokens.border}`,
-          bgcolor: '#FFFFFF',
-        }}
-      >
-        <Box sx={{ position: 'sticky', top: 0, height: '100svh' }}>
-          <SidebarContent onNavigate={() => {}} />
-        </Box>
-      </Box>
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        sx={{ display: { xs: 'block', md: 'none' }, '& .MuiDrawer-paper': { width: SIDEBAR_WIDTH, bgcolor: '#FFFFFF' } }}
-      >
-        <SidebarContent onNavigate={() => setMobileOpen(false)} />
-      </Drawer>
 
-      <Box component="main" id="overview" sx={{ flex: 1, minWidth: 0 }}>
-        <Box
-          component="header"
-          sx={{
-            display: { xs: 'flex', md: 'none' },
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 2,
-            position: 'sticky',
-            top: 0,
-            zIndex: 2,
-            px: 2,
-            py: 1,
-            bgcolor: '#FFFFFF',
-            borderBottom: `1px solid ${tokens.border}`,
-          }}
-        >
-          <Logo />
-          <IconButton aria-label="Open menu" onClick={() => setMobileOpen(true)}><Menu size={24} /></IconButton>
-        </Box>
-        <Box sx={{ maxWidth: 1500, mx: 'auto', px: { xs: 2, sm: 3, lg: 4 }, py: { xs: 2.5, md: 3.5 } }}>
-          <Stack
-            direction={{ xs: 'column', lg: 'row' }}
-            sx={{ alignItems: { lg: 'flex-end' }, justifyContent: 'space-between', gap: 2, mb: 2.5 }}
-          >
-            <Box>
-              <Typography sx={{ color: tokens.muted, fontSize: 13, mb: 0.5 }}>
-                {user?.full_name ? `Welcome back, ${user.full_name}` : 'Landlord workspace'}
-              </Typography>
-              <Typography component="h1" sx={{ fontSize: { xs: 27, sm: 32 }, lineHeight: 1.15, fontWeight: 750 }}>
-                Your properties
-              </Typography>
-              <Typography sx={{ color: tokens.muted, fontSize: 14, mt: 0.5 }}>
-                {properties.length} properties · {overview.openJobs} open jobs · tax year {overview.taxYear}
-              </Typography>
-            </Box>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ width: { xs: '100%', lg: 'auto' } }}>
-              <TextField
-                label="Search"
-                placeholder="Property, trader or job..."
-                size="small"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                sx={{ width: { xs: '100%', sm: 280 }, bgcolor: '#FFFFFF' }}
-              />
-              <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setProjectDialogOpen(true)} sx={{ whiteSpace: 'nowrap' }}>
-                New property job
-              </Button>
-            </Stack>
-          </Stack>
+      <PageHeader
+        eyebrow={user?.full_name ? `Welcome back, ${user.full_name}` : 'Landlord workspace'}
+        title="Your properties"
+        subtitle={`Tax year ${overview.taxYear}`}
+        actions={<>
+          <TextField
+            label="Search"
+            placeholder="Property, trader or job..."
+            size="small"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            sx={{ width: { xs: '100%', sm: 260 } }}
+          />
+          <Button variant="contained" startIcon={<Plus size={18} />} onClick={() => setProjectDialogOpen(true)} sx={{ whiteSpace: 'nowrap' }}>
+            New property job
+          </Button>
+        </>}
+      />
 
-          <Paper
-            id="compliance"
-            variant="outlined"
-            sx={{ p: { xs: 1.75, sm: 2 }, mb: 2.5, borderColor: tokens.ink, borderRadius: '8px', scrollMarginTop: 16 }}
-          >
-            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1 }}>
-              <Typography sx={{ fontSize: 13, color: tokens.body, lineHeight: 1.5 }}>
-                <strong>Compliance:</strong> {overview.certificatesDue} certificates due or expired · {overview.repairTimers} repair response timers · {overview.propertiesBelowEpcC} properties with recorded EPC below C
-              </Typography>
-            </Stack>
-            {overview.certificates.length === 0 ? <Typography sx={{ fontSize: 12, color: tokens.muted, mt: 1 }}>No certificates recorded</Typography> : (
-              <Stack spacing={0.75} sx={{ mt: 1.5 }}>
-                {overview.certificates.map((certificate) => <Typography key={certificate.id} sx={{ fontSize: 12, color: tokens.body }}>
-                  {certificate.address} · {certificate.certType.replaceAll('_', ' ').toUpperCase()} · {certificate.expiresOn ? `expires ${formatDate(certificate.expiresOn)}` : 'Expiry not set'}{certificate.epcRating ? ` · EPC ${certificate.epcRating}` : ''}
-                </Typography>)}
-              </Stack>
-            )}
-          </Paper>
+      <StatRow>
+        <StatCard label="Properties" value={properties.length} />
+        <StatCard label="Open jobs" value={overview.openJobs} />
+        <StatCard label="Paid this tax year" value={formatPence(overview.paidThisTaxYearPence)} to="/tax" />
+        <StatCard
+          label="Compliance items"
+          value={overview.certificatesDue + overview.repairTimers}
+          hint={`${overview.certificatesDue} certificates · ${overview.repairTimers} repair timers`}
+          to="/compliance"
+          tone={overview.certificatesDue + overview.repairTimers ? 'warning' : 'default'}
+        />
+      </StatRow>
 
-          <Box id="properties" sx={{ scrollMarginTop: 18, mb: 2.5 }}>
+      <Stack spacing={3}>
+          <Box id="properties" sx={{ scrollMarginTop: 18 }}>
             <SectionHeading
               title="Properties"
               action={<Typography sx={{ color: tokens.muted, fontSize: 13 }}>{filteredProperties.length} shown</Typography>}
@@ -307,44 +167,50 @@ export function LandlordDashboardPage() {
             </Box>
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', xl: '1.1fr 0.9fr' }, gap: 2.25, alignItems: 'start' }}>
-            <Paper id="actions" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderColor: tokens.ink, borderRadius: '8px' }}>
-              <SectionHeading title="Action Centre · needs your attention" />
-              <Stack spacing={1.25}>
-                {overview.actions.length === 0 && <Typography sx={{ fontSize: 13, color: tokens.muted }}>No open actions</Typography>}
-                {overview.actions.map((item) => (
-                  <Box key={item.id} sx={{ borderBottom: `1px solid ${tokens.border}`, py: 1.5 }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1.4fr 1fr' }, gap: 3, alignItems: 'start' }}>
+            <Stack spacing={3}>
+              <Panel id="actions" title="Needs your attention">
+                {overview.actions.length === 0 && <Typography sx={{ fontSize: 14, color: tokens.muted }}>No open actions</Typography>}
+                {overview.actions.map((item, index) => (
+                  <Box key={item.id} sx={{ borderTop: index ? `1px solid ${tokens.border}` : 0, py: 1.5, '&:first-of-type': { pt: 0 } }}>
                     <Typography sx={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4 }}>{item.title}</Typography>
-                    <Typography sx={{ fontSize: 12, color: tokens.body, mt: 0.5, mb: 1.25 }}>{item.detail}</Typography>
+                    <Typography sx={{ fontSize: 13, color: tokens.body, mt: 0.5, mb: item.projectId ? 1.25 : 0 }}>{item.detail}</Typography>
                     {item.projectId && <Button component="a" href="#jobs" onClick={() => selectProject(item.projectId!)} variant="outlined" size="small">Open job</Button>}
                   </Box>
                 ))}
-              </Stack>
-            </Paper>
+              </Panel>
+              <Panel id="compliance" title="Compliance" action={<Button component={RouterLink} to="/compliance" size="small">Compliance hub</Button>}>
+                <Typography sx={{ fontSize: 13, color: tokens.body, mb: 1.5 }}>
+                  {overview.certificatesDue} certificates due or expired · {overview.repairTimers} repair response timers · {overview.propertiesBelowEpcC} properties with recorded EPC below C
+                </Typography>
+                {overview.certificates.length === 0 ? <Typography sx={{ fontSize: 13, color: tokens.muted }}>No certificates recorded</Typography> : (
+                  <Stack spacing={0.75}>
+                    {overview.certificates.map((certificate) => <Typography key={certificate.id} sx={{ fontSize: 13, color: tokens.body }}>
+                      {certificate.address} · {certificate.certType.replaceAll('_', ' ').toUpperCase()} · {certificate.expiresOn ? `expires ${formatDate(certificate.expiresOn)}` : 'Expiry not set'}{certificate.epcRating ? ` · EPC ${certificate.epcRating}` : ''}
+                    </Typography>)}
+                  </Stack>
+                )}
+              </Panel>
+            </Stack>
 
-            <Stack spacing={2.25}>
-              <Paper id="tax" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '8px' }}>
-                <SectionHeading
-                  title="Recorded payments this tax year"
-                  action={<Typography sx={{ color: tokens.muted, fontSize: 12 }}>{overview.taxYear}</Typography>}
-                />
-                <Typography sx={{ fontSize: 30, lineHeight: 1.1, fontWeight: 750, mb: 2 }}>{formatPence(overview.paidThisTaxYearPence)}</Typography>
+            <Stack spacing={3}>
+              <Panel id="tax" title="Payments this tax year" action={<Typography sx={{ color: tokens.muted, fontSize: 12 }}>{overview.taxYear}</Typography>}>
                 <Stack spacing={1.25}>
+                  {repairSpend.length === 0 && <Typography sx={{ fontSize: 13, color: tokens.muted }}>No payments recorded</Typography>}
                   {repairSpend.map((item) => (
                     <Stack key={item.id} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                      <Typography sx={{ width: 100, flexShrink: 0, color: tokens.body, fontSize: 12, overflowWrap: 'anywhere' }}>{item.property}</Typography>
-                      <Box sx={{ flex: 1, height: 10, bgcolor: '#F1EEE8', borderRadius: 5, overflow: 'hidden' }}>
-                        <Box sx={{ width: `${item.value}%`, height: '100%', bgcolor: tokens.orange, borderRadius: 5 }} />
+                      <Typography sx={{ width: 110, flexShrink: 0, color: tokens.body, fontSize: 12, overflowWrap: 'anywhere' }}>{item.property}</Typography>
+                      <Box sx={{ flex: 1, height: 8, bgcolor: '#F5F5F4', borderRadius: 4, overflow: 'hidden' }}>
+                        <Box sx={{ width: `${item.value}%`, height: '100%', bgcolor: tokens.orange, borderRadius: 4 }} />
                       </Box>
                       <Typography sx={{ textAlign: 'right', fontWeight: 700, fontSize: 12, flexShrink: 0 }}>{item.amount}</Typography>
                     </Stack>
                   ))}
                 </Stack>
                 <Typography sx={{ mt: 2, fontSize: 12, color: tokens.muted }}>Confirmed repair-category payments: {formatPence(overview.repairSpendPence)}</Typography>
-              </Paper>
+              </Panel>
 
-              <Paper id="traders" variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: '8px', scrollMarginTop: 16 }}>
-                <SectionHeading title="Your traders" />
+              <Panel id="traders" title="Your traders">
                 <Stack>
                   {filteredTraders.map((trader, index) => (
                     <Stack
@@ -363,17 +229,13 @@ export function LandlordDashboardPage() {
                   ))}
                   {filteredTraders.length === 0 && <Typography sx={{ py: 2, color: tokens.muted, fontSize: 13 }}>{query ? `No traders match "${search}".` : 'No traders yet'}</Typography>}
                 </Stack>
-              </Paper>
+              </Panel>
               <UpcomingEvents reminders={overview.events} completionDueOn={null} />
               <MessagesCard />
             </Stack>
           </Box>
 
-          <Box id="jobs" sx={{ mt: 3, scrollMarginTop: 80 }}>
-            <SectionHeading
-              title="Jobs & invoices"
-              action={<Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setProjectDialogOpen(true)}>New job</Button>}
-            />
+          <Panel id="jobs" title="Jobs & invoices" action={<Button variant="outlined" size="small" startIcon={<Plus size={16} />} onClick={() => setProjectDialogOpen(true)}>New job</Button>}>
             <TextField label="Filter by property" select size="small" fullWidth value={propertyFilter}
               onChange={(event) => { setPropertyFilter(event.target.value); setSelectedProjectId(null); setEntryMode(null) }} sx={{ mb: 2, maxWidth: 420 }}>
               <MenuItem value="">All properties</MenuItem>
@@ -427,9 +289,8 @@ export function LandlordDashboardPage() {
                 </Box>
               </Stack>
             )}
-          </Box>
-        </Box>
-      </Box>
-    </Box>
+          </Panel>
+      </Stack>
+    </AppShell>
   )
 }

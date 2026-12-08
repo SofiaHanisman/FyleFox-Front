@@ -106,6 +106,7 @@ function ReportPreview() {
 export function LandingPage() {
   const [accountType, setAccountType] = useState<AccountType>('homeowner')
   const landlord = accountType === 'landlord'
+  const business = accountType === 'business'
   const registerPath = `/register?account_type=${accountType}`
 
   return (
@@ -122,6 +123,7 @@ export function LandingPage() {
               <Link href="#how-it-works" underline="none" sx={{ color: tokens.body, fontSize: 14 }}>How it works</Link>
               <Link href="#homeowners" underline="none" sx={{ color: tokens.body, fontSize: 14 }}>Homeowners</Link>
               <Link href="#landlords" underline="none" sx={{ color: tokens.body, fontSize: 14 }}>Landlords</Link>
+              <Link href="#businesses" underline="none" sx={{ color: tokens.body, fontSize: 14 }}>Businesses</Link>
               <Link component={RouterLink} to="/pricing" underline="none" sx={{ color: tokens.body, fontSize: 14 }}>Pricing</Link>
             </Stack>
             <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
@@ -155,16 +157,19 @@ export function LandingPage() {
               >
                 <ToggleButton value="homeowner" sx={{ px: 2, py: 1 }}>I’m a homeowner</ToggleButton>
                 <ToggleButton value="landlord" sx={{ px: 2, py: 1 }}>I’m a landlord</ToggleButton>
+                <ToggleButton value="business" sx={{ px: 2, py: 1 }}>I run a business</ToggleButton>
               </ToggleButtonGroup>
               <Stack spacing={1.75}>
                 <Typography component="p" sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                  Quote & invoice checking for property work
+                  {business ? 'Supplier document checks for small businesses' : 'Quote & invoice checking for property work'}
                 </Typography>
                 <Typography component="h1" sx={{ maxWidth: 620, fontSize: { xs: 39, sm: 50, md: 56 }, lineHeight: 1.06, fontWeight: 750, letterSpacing: 0, color: '#211F1C' }}>
-                  {landlord ? 'Check every repair quote before you approve it.' : 'Know what’s in your builder’s quote before you sign.'}
+                  {business ? 'Check every supplier invoice before anyone presses pay.' : landlord ? 'Check every repair quote before you approve it.' : 'Know what’s in your builder’s quote before you sign.'}
                 </Typography>
                 <Typography sx={{ maxWidth: 570, fontSize: { xs: 17, sm: 19 }, lineHeight: 1.6, color: tokens.body }}>
-                  {landlord
+                  {business
+                    ? 'Invoices, purchase orders and credit notes in one searchable place — read, matched and checked for duplicates, gaps and mismatches.'
+                    : landlord
                     ? 'Understand the work, spot what is missing, and keep each property’s costs in order — from quote to final invoice.'
                     : 'Get a plain-English breakdown, see what may be missing, compare quotes fairly, and check the final invoice against what you agreed.'}
                 </Typography>
@@ -179,7 +184,7 @@ export function LandingPage() {
           </Box>
         </Container>
 
-        <Box sx={{ borderTop: '1px solid #EAE7E1', borderBottom: '1px solid #EAE7E1', bgcolor: '#FBFAF7' }}>
+        <Box sx={{ borderTop: '1px solid #EAE7E1', borderBottom: '1px solid #EAE7E1', bgcolor: '#FFFFFF' }}>
           <Container maxWidth="lg">
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1.5, md: 2 }} sx={{ py: 2.25, alignItems: { md: 'center' } }}>
               <Typography sx={{ flexShrink: 0, color: tokens.muted, fontSize: 13 }}>Works with quotes for</Typography>
@@ -210,7 +215,7 @@ export function LandingPage() {
           </Box>
         </Container>
 
-        <Box sx={{ bgcolor: '#F7F4EE', borderTop: '1px solid #EAE7E1', borderBottom: '1px solid #EAE7E1' }}>
+        <Box sx={{ bgcolor: '#FFFFFF', borderTop: '1px solid #EAE7E1', borderBottom: '1px solid #EAE7E1' }}>
           <Container maxWidth="lg">
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
               <Box component="section" id="homeowners" sx={{ py: { xs: 7, md: 9 }, pr: { md: 6 }, scrollMarginTop: 24 }}>
@@ -235,6 +240,31 @@ export function LandingPage() {
         </Box>
 
         <Container maxWidth="lg">
+          <Box component="section" id="businesses" sx={{ py: { xs: 7, md: 9 }, scrollMarginTop: 24, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 4, alignItems: 'center' }}>
+            <Box>
+              <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em' }}>SMALL BUSINESSES</Typography>
+              <Typography component="h2" sx={{ mt: 1.5, mb: 2, fontSize: 30, lineHeight: 1.2, fontWeight: 700 }}>Supplier documents, checked before you pay.</Typography>
+              <Stack spacing={1.25} sx={{ mb: 3 }}>
+                {['Upload PDFs and photos; key fields are read for you to confirm', 'Invoices matched to purchase orders, deliveries and credit notes', 'Duplicates, gaps and mismatches explained in plain English', 'Unlimited team members, priced on documents'].map((benefit) => (
+                  <Typography key={benefit} sx={{ color: tokens.body, fontSize: 15 }}>✓&nbsp; {benefit}</Typography>
+                ))}
+              </Stack>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <Button component={RouterLink} to="/register?account_type=business" variant="contained">Start a 14-day free trial</Button>
+                <Button component={RouterLink} to="/pricing#business" variant="outlined">See business plans</Button>
+              </Stack>
+              <Typography sx={{ mt: 1, color: tokens.muted, fontSize: 13 }}>Plans from £39 / month · 50 documents free, no card</Typography>
+            </Box>
+            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: '8px', borderColor: '#DCD7CE' }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 800, color: tokens.muted, mb: 1.5 }}>EXAMPLE EXCEPTION</Typography>
+              <Typography sx={{ fontWeight: 700 }}>Invoiced more than delivered</Typography>
+              <Typography sx={{ fontSize: 13, color: tokens.muted, mb: 1 }}>Northside Timber Ltd · Invoice INV-2041 · PO-118</Typography>
+              <Typography sx={{ fontSize: 14, color: tokens.body }}>Delivery notes for purchase order PO-118 show 90 of ‘Treated timber 47x100 3.6m’ received, but 100 are invoiced.</Typography>
+            </Paper>
+          </Box>
+        </Container>
+
+        <Container maxWidth="lg">
           <Box component="section" sx={{ py: { xs: 8, md: 11 } }}>
             <Stack spacing={1} sx={{ mb: 5, maxWidth: 620 }}>
               <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>A second opinion, without the surveyor’s fee</Typography>
@@ -256,7 +286,7 @@ export function LandingPage() {
           </Box>
         </Container>
 
-        <Box id="pricing" sx={{ bgcolor: '#F8F6F1', borderTop: '1px solid #EAE7E1', scrollMarginTop: 24 }}>
+        <Box id="pricing" sx={{ bgcolor: '#FFFFFF', borderTop: '1px solid #EAE7E1', scrollMarginTop: 24 }}>
           <Container maxWidth="lg">
             <Box sx={{ py: { xs: 8, md: 10 } }}>
               <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Straightforward pricing</Typography>
@@ -278,12 +308,12 @@ export function LandingPage() {
           </Container>
         </Box>
 
-        <Box sx={{ bgcolor: '#24231F', color: '#FFFFFF' }}>
+        <Box sx={{ bgcolor: '#FFFFFF', borderTop: '1px solid #EAE7E1' }}>
           <Container maxWidth="lg">
             <Box sx={{ py: { xs: 7, md: 9 }, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr auto' }, gap: 3, alignItems: 'center' }}>
               <Stack spacing={1.25}>
                 <Typography component="h2" sx={{ fontSize: { xs: 29, sm: 36 }, lineHeight: 1.15, fontWeight: 700 }}>Got a quote on the table?</Typography>
-                <Typography sx={{ color: '#D8D5CE', fontSize: 16 }}>Get a clearer view of the work before you commit.</Typography>
+                <Typography sx={{ color: tokens.body, fontSize: 16 }}>Get a clearer view of the work before you commit.</Typography>
               </Stack>
               <Button component={RouterLink} to={registerPath} variant="contained" size="large">Get started free</Button>
             </Box>
@@ -291,18 +321,20 @@ export function LandingPage() {
         </Box>
       </Box>
 
-      <Box component="footer" sx={{ bgcolor: '#1C1B18', color: '#FFFFFF', borderTop: '1px solid #47443D' }}>
+      <Box component="footer" sx={{ bgcolor: '#FFFFFF', color: tokens.ink, borderTop: '1px solid #EAE7E1' }}>
         <Container maxWidth="lg">
           <Box sx={{ py: 4, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 3, alignItems: 'flex-start' }}>
-            <Stack spacing={1} sx={{ '& a': { color: '#FFFFFF', '&:hover': { color: '#FFFFFF' } } }}>
+            <Stack spacing={1}>
               <Logo />
-              <Typography sx={{ maxWidth: 310, color: '#C8C4BC', fontSize: 13 }}>Quote and invoice checking for property work.</Typography>
+              <Typography sx={{ maxWidth: 310, color: tokens.muted, fontSize: 13 }}>Quote, invoice and supplier document checking.</Typography>
             </Stack>
             <Stack direction="row" spacing={3} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-              <Link href="#homeowners" underline="none" sx={{ color: '#E1DED8', fontSize: 13 }}>Homeowners</Link>
-              <Link href="#landlords" underline="none" sx={{ color: '#E1DED8', fontSize: 13 }}>Landlords</Link>
-              <Link component={RouterLink} to="/pricing" underline="none" sx={{ color: '#E1DED8', fontSize: 13 }}>Pricing</Link>
-              <Link component={RouterLink} to="/login" underline="none" sx={{ color: '#E1DED8', fontSize: 13 }}>Log in</Link>
+              <Link href="#homeowners" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Homeowners</Link>
+              <Link href="#landlords" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Landlords</Link>
+              <Link href="#businesses" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Businesses</Link>
+              <Link component={RouterLink} to="/pricing" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Pricing</Link>
+              <Link component={RouterLink} to="/privacy" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Privacy</Link>
+              <Link component={RouterLink} to="/login" underline="none" sx={{ color: tokens.body, fontSize: 13 }}>Log in</Link>
             </Stack>
           </Box>
         </Container>

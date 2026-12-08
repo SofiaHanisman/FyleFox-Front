@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router'
 import { Alert, Box, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 
 import { AppShell } from '../../components/AppShell'
+import { PageHeader } from '../../components/PageLayout'
 import { tokens } from '../../theme'
 import { usePlan } from '../plans/hooks'
 import { DemoBanner } from './DemoBanner'
@@ -46,7 +47,7 @@ export function MessagesPage() {
   return (
     <AppShell>
       <Stack spacing={2.5}>
-        <Typography variant="h1">Messages</Typography>
+        <PageHeader title="Messages" />
         <DemoBanner>Demo only: messages are not sent by email or SMS, and drafts are templates rather than live AI.</DemoBanner>
         {!aiEnabled && <Alert severity="warning" action={<Button component={RouterLink} to="/plans" color="inherit" size="small">View plans</Button>}>AI drafts and sending need QuoteAI or a higher plan.</Alert>}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '260px 1fr' }, gap: 2 }}>

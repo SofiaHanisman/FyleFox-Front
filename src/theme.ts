@@ -12,7 +12,7 @@ export const tokens = {
   ink: '#1C1917',
   body: '#44403C',
   muted: '#57534E',
-  border: '#FED7AA',
+  border: '#E7E5E4',
   fieldBorder: '#A8A29E',
 }
 
@@ -26,7 +26,7 @@ export const theme = createTheme({
       contrastText: tokens.white,
     },
     text: { primary: tokens.ink, secondary: tokens.muted },
-    background: { default: tokens.cream, paper: tokens.white },
+    background: { default: tokens.white, paper: tokens.white },
     divider: tokens.border,
   },
   shape: { borderRadius: 10 },

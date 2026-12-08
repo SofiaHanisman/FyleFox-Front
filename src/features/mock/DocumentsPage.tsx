@@ -3,6 +3,7 @@ import { Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mu
 import { Upload } from 'lucide-react'
 
 import { AppShell } from '../../components/AppShell'
+import { PageHeader } from '../../components/PageLayout'
 import { tokens } from '../../theme'
 import { DemoBanner } from './DemoBanner'
 
@@ -24,7 +25,7 @@ export function DocumentsPage() {
   return (
     <AppShell>
       <Stack spacing={2.5}>
-        <Typography variant="h1">Documents</Typography>
+        <PageHeader title="Documents" />
         <DemoBanner>Demo only: added files are listed by name and are not uploaded or stored.</DemoBanner>
         <Stack direction="row" spacing={1.5}>
           <TextField select size="small" label="Type" value={filter} onChange={(event) => setFilter(event.target.value as Kind | '')} sx={{ minWidth: 150 }} slotProps={{ select: { displayEmpty: true } }}>

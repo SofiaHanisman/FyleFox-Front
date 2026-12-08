@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router'
 import { Alert, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material'
 
 import { AppShell } from '../../components/AppShell'
+import { PageHeader } from '../../components/PageLayout'
 import { tokens } from '../../theme'
 import { usePlan } from '../plans/hooks'
 import { DemoBanner } from './DemoBanner'
@@ -38,7 +39,7 @@ export function QuotesPage() {
   return (
     <AppShell>
       <Stack spacing={2.5}>
-        <Typography variant="h1">Quotes & comparison</Typography>
+        <PageHeader title="Quotes & comparison" />
         <Paper variant="outlined" sx={{ p: 2.5, borderRadius: '8px' }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between', gap: 2, alignItems: { sm: 'center' } }}>
             <Typography sx={{ color: tokens.body }}>Drop in up to {enabled ? 4 : 2} quotes for a side-by-side summary.</Typography>

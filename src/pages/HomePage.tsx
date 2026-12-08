@@ -1,22 +1,24 @@
+import { Navigate } from 'react-router'
 import { Box, CircularProgress } from '@mui/material'
 
 import { useCurrentUser } from '../features/auth/hooks'
+import { BusinessDashboardPage } from '../features/business/pages/BusinessDashboardPage'
 import { HomeownerHomePage } from '../features/homeowner/pages/HomeownerHomePage'
 import { LandlordDashboardPage } from '../features/landlord/pages/LandlordDashboardPage'
-import { FeatureHubPage } from './FeatureHubPage'
 import { LandingPage } from './LandingPage'
 
-/** Public landing page for guests and functionality hub for signed-in users. */
+/** Public landing page for guests; signed-in users go straight to their dashboard. */
 export function HomePage() {
   const { data: user, isPending } = useCurrentUser()
   if (isPending) return <Box sx={{ minHeight: '100svh', display: 'grid', placeItems: 'center' }}><CircularProgress aria-label="Loading" /></Box>
   if (!user) return <LandingPage />
-  return <FeatureHubPage />
+  return <Navigate to="/overview" replace />
 }
 
-/** The account-specific dashboard is available from the hub. */
+/** The dashboard for the signed-in user's account type. */
 export function OverviewPage() {
   const { data: user } = useCurrentUser()
   if (!user) return null
+  if (user.account_type === 'business') return <BusinessDashboardPage />
   return user.account_type === 'homeowner' ? <HomeownerHomePage /> : <LandlordDashboardPage />
 }

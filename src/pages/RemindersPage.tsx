@@ -1,6 +1,7 @@
 import { CircularProgress, Paper, Stack, Typography } from '@mui/material'
 
 import { AppShell } from '../components/AppShell'
+import { PageHeader } from '../components/PageLayout'
 import { formatDate } from '../lib/format'
 import { tokens } from '../theme'
 import { useCurrentUser } from '../features/auth/hooks'
@@ -37,8 +38,8 @@ export function RemindersPage() {
   const { data: user } = useCurrentUser()
   return (
     <AppShell>
+      <PageHeader title="Reminders" />
       <Stack spacing={2.5}>
-        <Typography variant="h1">Reminders</Typography>
         {user?.account_type === 'landlord' ? <Landlord /> : <Homeowner />}
       </Stack>
     </AppShell>
