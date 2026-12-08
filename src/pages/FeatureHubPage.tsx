@@ -28,6 +28,7 @@ const features = [
   { title: 'Quotes & comparison', description: 'Review and compare trader quotes', to: '/quotes', icon: ChartNoAxesCombined },
   { title: 'Messages', description: 'Conversations with traders', to: '/messages', icon: MessageCircle },
   { title: 'Documents', description: 'Quotes, invoices and receipts', to: '/documents', icon: Files },
+  { title: 'Supplier checks', description: 'Match invoices, POs and credit notes', to: '/supplier-checks', icon: ReceiptText },
   { title: 'Reminders', description: 'Upcoming tasks and due dates', to: '/reminders', icon: BellRing },
   { title: 'Traders', description: 'Your contractors and trade history', to: '/traders', icon: Wrench },
   { title: 'Compliance hub', description: 'Certificates and repair deadlines', to: '/compliance', icon: ShieldCheck },

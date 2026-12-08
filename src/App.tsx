@@ -10,6 +10,7 @@ import { TradersPage } from './features/landlord/pages/TradersPage'
 import { DocumentsPage } from './features/mock/DocumentsPage'
 import { MessagesPage } from './features/mock/MessagesPage'
 import { QuotesPage } from './features/mock/QuotesPage'
+import { SupplierChecksPage } from './features/mock/SupplierChecksPage'
 import { HomePage, OverviewPage } from './pages/HomePage'
 import { PlansPage } from './pages/PlansPage'
 import { PricingPage } from './pages/PricingPage'
@@ -36,6 +37,7 @@ function App() {
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/quotes" element={<QuotesPage />} />
         <Route path="/documents" element={<DocumentsPage />} />
+        <Route path="/supplier-checks" element={<SupplierChecksPage />} />
         <Route path="/reminders" element={<RemindersPage />} />
         <Route path="/properties" element={<Navigate to="/overview#properties" replace />} />
       </Route>

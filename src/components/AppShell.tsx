@@ -23,6 +23,7 @@ const NAV = [
   { to: '/messages', label: 'Messages', badge: 'messages' as const },
   { to: '/quotes', label: 'Quotes & comparison' },
   { to: '/documents', label: 'Documents' },
+  { to: '/supplier-checks', label: 'Supplier checks' },
   { to: '/reminders', label: 'Reminders' },
   { to: '/compliance', label: 'Compliance hub', landlordOnly: true },
   { to: '/traders', label: 'Traders', landlordOnly: true },
