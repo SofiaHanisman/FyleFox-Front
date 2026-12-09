@@ -1,3 +1,4 @@
+import type { AccountType } from '../auth/api'
 import type { PlanId } from './api'
 
 export interface PlanInfo {
@@ -8,8 +9,10 @@ export interface PlanInfo {
   audience: string
   summary: string
   points: string[]
-  accounts: ('homeowner' | 'landlord')[]
+  accounts: AccountType[]
   badge?: string
+  /** Annual price (10 months charged), when the plan can be paid yearly. */
+  yearlyPrice?: string
 }
 
 export const PLAN_CATALOG: PlanInfo[] = [
@@ -78,6 +81,48 @@ export const PLAN_CATALOG: PlanInfo[] = [
     accounts: ['landlord'],
     badge: 'Compliance hub',
   },
+  {
+    id: 'starter',
+    name: 'Starter',
+    price: '£39',
+    period: '/month',
+    yearlyPrice: '£390',
+    audience: 'Small teams checking up to 150 supplier documents a month',
+    summary: 'Upload, catalogue and check supplier invoices.',
+    points: ['150 documents / month', 'Upload and catalogue', 'Core invoice checks', 'Search and filters', 'Unlimited team members', '12-month retention'],
+    accounts: ['business'],
+  },
+  {
+    id: 'growth',
+    name: 'Growth',
+    price: '£89',
+    period: '/month',
+    yearlyPrice: '£890',
+    audience: 'Finance teams with regular purchase orders and credit notes',
+    summary: 'Your own checks, accounting export and exception reports.',
+    points: ['500 documents / month', 'Everything in Starter', 'Configurable checks', 'Accounting integrations', 'Exception reporting', '24-month retention'],
+    accounts: ['business'],
+    badge: 'Most relevant',
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    price: '£199',
+    period: '/month',
+    yearlyPrice: '£1,990',
+    audience: 'Busier finance teams that need roles, reporting and support',
+    summary: 'Admin controls, extended retention and priority support.',
+    points: ['1,500 documents / month', 'Everything in Growth', 'Advanced admin controls and audit log', 'Extended retention (6 years) and supplier reporting', 'Priority support', 'Onboarding assistance'],
+    accounts: ['business'],
+  },
 ]
+
+export const BUSINESS_TERMS = [
+  ['Overage', '£0.09 per document above the plan allowance.'],
+  ['Annual payment', 'Two months free when you pay yearly.'],
+  ['Free trial', '14 days, 50 documents, no card needed.'],
+  ['Pilot pricing', 'First five businesses: free during a 6-week pilot, then 50% off for 12 months.'],
+  ['Accountant partners', '20% recurring referral commission, or access to each client’s workspace.'],
+] as const
 
 export const PRICE_NOTE = 'All prices include VAT. Prices are to be confirmed.'

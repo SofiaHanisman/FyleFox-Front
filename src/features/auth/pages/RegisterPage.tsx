@@ -17,6 +17,7 @@ import {
 
 import { getErrorMessage } from '../../../lib/api'
 import { tokens } from '../../../theme'
+import { applyReferral } from '../../business/api'
 import type { AccountType } from '../api'
 import { AuthLayout } from '../components/AuthLayout'
 import { PasswordField } from '../components/PasswordField'
@@ -30,15 +31,18 @@ type FieldErrors = Partial<Record<'full_name' | 'email' | 'password' | 'confirm'
 const ACCOUNT_COPY: Record<AccountType, string> = {
   homeowner: 'Check quotes for a job at home, compare traders and check the final invoice.',
   landlord: 'Keep every quote, invoice and receipt organised by property, ready for tax time.',
+  business: 'Check supplier invoices against purchase orders and credit notes before anyone pays.',
 }
+const ACCOUNT_TYPES: AccountType[] = ['homeowner', 'landlord', 'business']
 
 export function RegisterPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const registerMutation = useRegister()
 
-  const requestedAccountType = searchParams.get('account_type')
-  const [accountType, setAccountType] = useState<AccountType>(requestedAccountType === 'landlord' ? 'landlord' : 'homeowner')
+  const requestedAccountType = ACCOUNT_TYPES.find((type) => type === searchParams.get('account_type'))
+  const [accountType, setAccountType] = useState<AccountType>(requestedAccountType ?? 'homeowner')
+  const hasBusinessDetails = accountType !== 'homeowner'
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -52,6 +56,7 @@ export function RegisterPage() {
   const [companyRegistrationNumber, setCompanyRegistrationNumber] = useState('')
   const [vatNumber, setVatNumber] = useState('')
   const [propertiesManaged, setPropertiesManaged] = useState('')
+  const [referralCode, setReferralCode] = useState(searchParams.get('ref') ?? '')
   const [errors, setErrors] = useState<FieldErrors>({})
 
   const validate = (): FieldErrors => {
@@ -94,14 +99,23 @@ export function RegisterPage() {
         location_city: optionalValue(locationCity),
         location_postcode: optionalValue(locationPostcode)?.toUpperCase(),
         location_country: optionalValue(locationCountry),
-        business_name: accountType === 'landlord' ? optionalValue(businessName) : undefined,
+        business_name: hasBusinessDetails ? optionalValue(businessName) : undefined,
         company_registration_number:
-          accountType === 'landlord' ? optionalValue(companyRegistrationNumber) : undefined,
-        vat_number: accountType === 'landlord' ? optionalValue(vatNumber) : undefined,
+          hasBusinessDetails ? optionalValue(companyRegistrationNumber) : undefined,
+        vat_number: hasBusinessDetails ? optionalValue(vatNumber) : undefined,
         properties_managed:
           accountType === 'landlord' && propertiesManaged.trim() ? Number(propertiesManaged) : undefined,
       },
-      { onSuccess: () => navigate('/', { replace: true }) },
+      {
+        onSuccess: () => {
+          const code = accountType === 'business' ? referralCode.trim() : ''
+          if (!code) return navigate('/', { replace: true })
+          // A code that can't be applied can be retried on the partners page.
+          applyReferral(code)
+            .then(() => navigate('/', { replace: true }))
+            .catch(() => navigate('/business/partners', { replace: true }))
+        },
+      },
     )
   }
 
@@ -162,6 +176,7 @@ export function RegisterPage() {
           >
             <ToggleButton value="homeowner">Homeowner</ToggleButton>
             <ToggleButton value="landlord">Landlord</ToggleButton>
+            <ToggleButton value="business">Business</ToggleButton>
           </ToggleButtonGroup>
           <Typography sx={{ fontSize: 13, color: tokens.muted }}>{ACCOUNT_COPY[accountType]}</Typography>
         </Stack>
@@ -219,11 +234,13 @@ export function RegisterPage() {
           value={locationCountry}
           onChange={(e) => setLocationCountry(e.target.value)}
         />
-        {accountType === 'landlord' && (
+        {hasBusinessDetails && (
           <>
-            <Typography sx={{ mt: 0.5, fontSize: 14, fontWeight: 700 }}>Business and portfolio details (optional)</Typography>
+            <Typography sx={{ mt: 0.5, fontSize: 14, fontWeight: 700 }}>
+              {accountType === 'landlord' ? 'Business and portfolio details (optional)' : 'Business details (optional)'}
+            </Typography>
             <TextField
-              label="Business or portfolio name"
+              label={accountType === 'landlord' ? 'Business or portfolio name' : 'Business name'}
               autoComplete="organization"
               fullWidth
               value={businessName}
@@ -243,16 +260,27 @@ export function RegisterPage() {
                 onChange={(e) => setVatNumber(e.target.value)}
               />
             </Stack>
-            <TextField
-              label="Properties managed"
-              type="number"
-              fullWidth
-              value={propertiesManaged}
-              slotProps={{ htmlInput: { min: 0, max: 100000, step: 1 } }}
-              onChange={(e) => setPropertiesManaged(e.target.value)}
-              error={!!errors.properties_managed}
-              helperText={errors.properties_managed}
-            />
+            {accountType === 'landlord' && (
+              <TextField
+                label="Properties managed"
+                type="number"
+                fullWidth
+                value={propertiesManaged}
+                slotProps={{ htmlInput: { min: 0, max: 100000, step: 1 } }}
+                onChange={(e) => setPropertiesManaged(e.target.value)}
+                error={!!errors.properties_managed}
+                helperText={errors.properties_managed}
+              />
+            )}
+            {accountType === 'business' && (
+              <TextField
+                label="Accountant referral code (optional)"
+                fullWidth
+                value={referralCode}
+                slotProps={{ htmlInput: { maxLength: 20 } }}
+                onChange={(e) => setReferralCode(e.target.value)}
+              />
+            )}
           </>
         )}
         </>}
@@ -327,7 +355,7 @@ export function RegisterPage() {
             </Stack>
             <Typography sx={{ fontSize: 13, color: tokens.muted, textAlign: 'center' }}>
               By creating an account you agree to our <Link href="#">Terms</Link> and{' '}
-              <Link href="#">Privacy policy</Link>.
+              <Link component={RouterLink} to="/privacy">Privacy policy</Link>.
             </Typography>
           </>
         )}

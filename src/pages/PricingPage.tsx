@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
-import { Box, Button, Container, Link, Paper, Stack, Typography } from '@mui/material'
+import { Box, Button, Container, Link, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 
 import { Logo } from '../features/auth/components/AuthLayout'
-import { PRICE_NOTE } from '../features/plans/catalog'
+import { BUSINESS_TERMS, PLAN_CATALOG, PRICE_NOTE } from '../features/plans/catalog'
 import { tokens } from '../theme'
+
+const businessPlans = PLAN_CATALOG.filter((plan) => plan.accounts.includes('business'))
 
 const homeownerPlans = [
   {
@@ -105,7 +108,66 @@ const questions = [
     title: 'Will QuoteAI renew automatically?',
     answer: 'No. QuoteAI is a 7-day non-recurring plan. Project Pass and the landlord plans are monthly.',
   },
+  {
+    title: 'How are business plans priced?',
+    answer: 'By documents, not people: every plan includes unlimited team members. Each supplier invoice, purchase order, credit note, delivery note or statement counts as one document. Above the allowance, documents are £0.09 each.',
+  },
+  {
+    title: 'Does FylFox pay or approve invoices?',
+    answer: 'No. FylFox reads, matches and flags supplier documents for a person to review. Your team decides what to approve and pay, and your accounting package stays the system of record.',
+  },
 ]
+
+function BusinessPricing() {
+  const [yearly, setYearly] = useState(false)
+  return (
+    <Box component="section" id="business" aria-labelledby="business-plans" sx={{ py: { xs: 6, md: 8 }, scrollMarginTop: 16 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'flex-end' }, justifyContent: 'space-between', gap: 1.5, mb: 3 }}>
+        <Stack spacing={0.75}>
+          <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.08em' }}>FOR SMALL BUSINESSES</Typography>
+          <Typography id="business-plans" component="h2" sx={{ fontSize: 25, fontWeight: 750 }}>Supplier documents, checked before you pay</Typography>
+          <Typography sx={{ maxWidth: 720, color: tokens.body, fontSize: 14, lineHeight: 1.55 }}>
+            Invoices, purchase orders and credit notes in one searchable place, matched and checked for duplicates, gaps and mismatches. Priced on documents, not on people.
+          </Typography>
+        </Stack>
+        <ToggleButtonGroup exclusive size="small" value={yearly} onChange={(_, value: boolean | null) => value !== null && setYearly(value)}>
+          <ToggleButton value={false}>Monthly</ToggleButton>
+          <ToggleButton value={true}>Yearly · 2 months free</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2, alignItems: 'stretch' }}>
+        {businessPlans.map((plan) => {
+          const featured = plan.id === 'growth'
+          return (
+            <Paper key={plan.id} variant="outlined" sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, p: { xs: 2.5, sm: 3 }, borderRadius: '8px', borderColor: featured ? tokens.orange : '#DED8CE', borderWidth: featured ? 2 : 1, bgcolor: featured ? '#FFFCF8' : '#FFFFFF' }}>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+                <Typography component="h3" sx={{ fontSize: 19, fontWeight: 750 }}>{plan.name}</Typography>
+                {plan.badge && <Box sx={{ bgcolor: tokens.orange, color: '#FFFFFF', px: 1.1, py: 0.4, borderRadius: '999px', fontSize: 10, fontWeight: 800 }}>{plan.badge}</Box>}
+              </Stack>
+              <Price value={yearly ? plan.yearlyPrice! : plan.price} period={yearly ? '/year' : plan.period} />
+              <Typography sx={{ color: tokens.muted, fontSize: 13 }}>{plan.audience}</Typography>
+              <CheckList points={plan.points} />
+              <Button component={RouterLink} to="/register?account_type=business" variant={featured ? 'contained' : 'outlined'} fullWidth sx={{ mt: 'auto' }}>
+                Start free trial
+              </Button>
+            </Paper>
+          )
+        })}
+      </Box>
+      <Box sx={{ mt: 3, display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(5, 1fr)' }, gap: 1.5 }}>
+        {BUSINESS_TERMS.map(([term, detail]) => (
+          <Box key={term} sx={{ p: 1.5, bgcolor: '#F8F5EF', borderRadius: '6px' }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 750, mb: 0.5 }}>{term}</Typography>
+            <Typography sx={{ color: tokens.body, fontSize: 12, lineHeight: 1.5 }}>{detail}</Typography>
+          </Box>
+        ))}
+      </Box>
+      <Typography sx={{ mt: 2, color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
+        Business prices are planning assumptions to be confirmed in customer interviews; VAT treatment is to be confirmed. <Link component={RouterLink} to="/privacy">How we handle business data</Link>.
+      </Typography>
+    </Box>
+  )
+}
 
 function Price({ value, period }: { value: string; period: string }) {
   return (
@@ -145,7 +207,7 @@ export function PricingPage() {
       </Box>
 
       <Box component="main">
-        <Box sx={{ bgcolor: '#FBF8F2', borderBottom: '1px solid #EAE3D8' }}>
+        <Box sx={{ bgcolor: '#FFFFFF', borderBottom: '1px solid #EAE3D8' }}>
           <Container maxWidth="lg">
             <Stack spacing={1.5} sx={{ py: { xs: 6, md: 8 }, alignItems: 'center', textAlign: 'center' }}>
               <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
@@ -155,7 +217,7 @@ export function PricingPage() {
                 Pay for the job you’re doing
               </Typography>
               <Typography sx={{ maxWidth: 700, color: tokens.body, fontSize: { xs: 16, sm: 18 }, lineHeight: 1.55 }}>
-                Homeowners can pay once for a quote review or for support through the whole job. Landlords get checks and records across every property.
+                Homeowners can pay once for a quote review or for support through the whole job. Landlords get checks and records across every property. Businesses check every supplier document before it is paid.
               </Typography>
             </Stack>
           </Container>
@@ -204,7 +266,7 @@ export function PricingPage() {
           </Box>
         </Container>
 
-        <Box sx={{ bgcolor: '#F7F4EE', borderTop: '1px solid #EAE3D8', borderBottom: '1px solid #EAE3D8' }}>
+        <Box sx={{ bgcolor: '#FFFFFF', borderTop: '1px solid #EAE3D8', borderBottom: '1px solid #EAE3D8' }}>
           <Container maxWidth="lg">
             <Box component="section" id="landlords" aria-labelledby="landlord-plans" sx={{ py: { xs: 6, md: 8 }, scrollMarginTop: 16 }}>
               <Stack spacing={0.75} sx={{ mb: 3 }}>
@@ -264,15 +326,30 @@ export function PricingPage() {
         </Box>
 
         <Container maxWidth="lg">
+          <BusinessPricing />
+        </Container>
+
+        <Box sx={{ bgcolor: '#FFFFFF', borderTop: '1px solid #EAE3D8' }}>
+          <Container maxWidth="lg">
+            <Box sx={{ py: { xs: 5, md: 6 } }}>
+              <Typography component="h2" sx={{ fontSize: 18, fontWeight: 750, mb: 0.5 }}>Accountants and bookkeepers</Typography>
+              <Typography sx={{ color: tokens.body, fontSize: 14, lineHeight: 1.5, maxWidth: 760 }}>
+                Earn 20% of each referred client’s plan every month, or work inside each client’s workspace once they invite you. Create a business account, then open Accountant partners to get your referral code.
+              </Typography>
+            </Box>
+          </Container>
+        </Box>
+
+        <Container maxWidth="lg">
           <Box sx={{ py: { xs: 5, md: 7 } }}>
-            <Box sx={{ p: { xs: 2.5, sm: 3.5 }, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, bgcolor: '#F3EFE7', borderRadius: '8px' }}>
+            <Box sx={{ p: { xs: 2.5, sm: 3.5 }, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, bgcolor: '#FFFFFF', border: '1px solid #EAE3D8', borderRadius: '8px' }}>
               <Box sx={{ flex: '1 1 400px' }}>
                 <Typography component="h2" sx={{ fontSize: 18, fontWeight: 750, mb: 0.5 }}>Letting agents and property managers</Typography>
                 <Typography sx={{ color: tokens.body, fontSize: 14, lineHeight: 1.5 }}>
                   Looking for multi-user access or a platform integration? Talk with us about portfolio requirements.
                 </Typography>
               </Box>
-              <Button component="a" href="mailto:hello@fylefox.example" variant="outlined">Talk to us</Button>
+              <Button component="a" href="mailto:hello@fylfox.example" variant="outlined">Talk to us</Button>
             </Box>
           </Box>
 
@@ -290,12 +367,13 @@ export function PricingPage() {
         </Container>
       </Box>
 
-      <Box component="footer" sx={{ borderTop: `1px solid ${tokens.border}`, bgcolor: '#FBF8F2' }}>
+      <Box component="footer" sx={{ borderTop: `1px solid ${tokens.border}`, bgcolor: '#FFFFFF' }}>
         <Container maxWidth="lg">
           <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ py: 3, alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 2 }}>
-            <Typography sx={{ color: tokens.muted, fontSize: 13 }}>FyleFox · Quote and invoice checking for property work</Typography>
+            <Typography sx={{ color: tokens.muted, fontSize: 13 }}>FylFox · Quote, invoice and supplier document checking</Typography>
             <Stack direction="row" spacing={2.5}>
               <Link component={RouterLink} to="/" underline="hover" sx={{ fontSize: 13 }}>Home</Link>
+              <Link component={RouterLink} to="/privacy" underline="hover" sx={{ fontSize: 13 }}>Privacy</Link>
               <Link component={RouterLink} to="/register" underline="hover" sx={{ fontSize: 13 }}>Create account</Link>
             </Stack>
           </Stack>

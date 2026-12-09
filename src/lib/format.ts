@@ -8,6 +8,13 @@ export function formatPence(pence: number): string {
   return gbp.format(pence / 100)
 }
 
+const gbpExact = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
+
+/** Pounds and pence, for supplier documents where every penny is checked. */
+export function formatPenceExact(pence: number): string {
+  return gbpExact.format(pence / 100)
+}
+
 /** "+ £85" / "− £150" for changes to an agreed price. */
 export function formatSignedPence(pence: number): string {
   return `${pence < 0 ? '−' : '+'} ${formatPence(Math.abs(pence))}`

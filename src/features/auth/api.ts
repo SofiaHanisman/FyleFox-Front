@@ -1,6 +1,6 @@
 import { api, getStatus } from '../../lib/api'
 
-export type AccountType = 'homeowner' | 'landlord'
+export type AccountType = 'homeowner' | 'landlord' | 'business'
 
 export interface User {
   id: string

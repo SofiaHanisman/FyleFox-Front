@@ -12,7 +12,10 @@ import {
   MessageCircle,
   Plus,
   ReceiptText,
+  Settings,
   ShieldCheck,
+  TriangleAlert,
+  Users,
   Wrench,
 } from 'lucide-react'
 
@@ -21,7 +24,7 @@ import { Logo } from '../features/auth/components/AuthLayout'
 import { useCurrentUser, useLogout } from '../features/auth/hooks'
 import { tokens } from '../theme'
 
-const features = [
+const propertyFeatures = [
   { title: 'Overview', description: 'Your jobs, activity and next steps', to: '/overview', primary: true, icon: LayoutDashboard },
   { title: 'Properties', description: 'Homes and rental portfolio', to: '/properties', icon: House, landlordOnly: true },
   { title: 'Jobs & invoices', description: 'Current and past jobs, payments and invoice checks', to: '/jobs', icon: BriefcaseBusiness },
@@ -36,10 +39,20 @@ const features = [
   { title: 'Start a project', description: 'Set up a new job', to: '/projects/new', icon: Plus },
 ]
 
+const businessFeatures = [
+  { title: 'Overview', description: 'Documents processed, reviews and exceptions', to: '/overview', primary: true, icon: LayoutDashboard },
+  { title: 'Supplier documents', description: 'Upload, search and review', to: '/business/documents', icon: Files },
+  { title: 'Exceptions', description: 'Duplicates, gaps and mismatches to decide', to: '/business/exceptions', icon: TriangleAlert },
+  { title: 'Workspace settings', description: 'Checks, team, integrations and data', to: '/business/settings', icon: Settings },
+  { title: 'Accountant partners', description: 'Referral codes and client workspaces', to: '/business/partners', icon: Users },
+  { title: 'Plans & billing', description: 'Plans, trial and usage', to: '/plans', icon: CreditCard },
+]
+
 export function FeatureHubPage() {
   const { data: user } = useCurrentUser()
   const logoutMutation = useLogout()
   const navigate = useNavigate()
+  const features = user?.account_type === 'business' ? businessFeatures : propertyFeatures
 
   const handleLogout = () =>
     logoutMutation.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })
@@ -87,7 +100,7 @@ export function FeatureHubPage() {
               <FoxLogo size={76} />
             </Box>
             <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              {user?.account_type === 'landlord' ? 'Landlord workspace' : 'Homeowner workspace'}
+              {user?.account_type === 'business' ? 'Business workspace' : user?.account_type === 'landlord' ? 'Landlord workspace' : 'Homeowner workspace'}
             </Typography>
             <Typography component="h1" sx={{ fontSize: { xs: 30, sm: 38 }, lineHeight: 1.15, fontWeight: 750, transform: 'rotate(-1deg)' }}>
               What would you like to work on?
