@@ -20,6 +20,7 @@ const MOBILE_BAR_HEIGHT = 64
 
 const NAV = [
   { to: '/overview', label: 'Overview', end: true },
+  { to: '/jobs', label: 'Jobs & invoices' },
   { to: '/messages', label: 'Messages', badge: 'messages' as const },
   { to: '/quotes', label: 'Quotes & comparison' },
   { to: '/documents', label: 'Documents' },

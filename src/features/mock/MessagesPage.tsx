@@ -7,7 +7,7 @@ import { tokens } from '../../theme'
 import { usePlan } from '../plans/hooks'
 import { DemoBanner } from './DemoBanner'
 
-type Channel = 'in_app' | 'email' | 'sms'
+type Channel = 'in_app' | 'email'
 interface Message { id: number; from: 'you' | 'trader'; channel: Channel; body: string; when: string }
 interface Thread { id: string; trader: string; subject: string; messages: Message[] }
 
@@ -47,7 +47,7 @@ export function MessagesPage() {
     <AppShell>
       <Stack spacing={2.5}>
         <Typography variant="h1">Messages</Typography>
-        <DemoBanner>Demo only: messages are not sent by email or SMS, and drafts are templates rather than live AI.</DemoBanner>
+        <DemoBanner>Demo only: messages are not sent by email, and drafts are templates rather than live AI.</DemoBanner>
         {!aiEnabled && <Alert severity="warning" action={<Button component={RouterLink} to="/plans" color="inherit" size="small">View plans</Button>}>AI drafts and sending need QuoteAI or a higher plan.</Alert>}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '260px 1fr' }, gap: 2 }}>
           <Paper variant="outlined" sx={{ borderRadius: '8px', overflow: 'hidden' }}>
@@ -77,7 +77,7 @@ export function MessagesPage() {
               <TextField label="Message" multiline minRows={4} value={body} onChange={(event) => setBody(event.target.value)} disabled={!aiEnabled} />
               <Stack direction="row" spacing={1.5}>
                 <TextField select size="small" label="Send via" value={channel} onChange={(event) => setChannel(event.target.value as Channel)} sx={{ minWidth: 130 }} disabled={!aiEnabled}>
-                  <MenuItem value="in_app">In-app</MenuItem><MenuItem value="email">Email</MenuItem><MenuItem value="sms">SMS</MenuItem>
+                  <MenuItem value="in_app">In-app</MenuItem><MenuItem value="email">Email</MenuItem>
                 </TextField>
                 <Button variant="contained" onClick={send} disabled={!aiEnabled || !body.trim()}>Send (demo)</Button>
               </Stack>

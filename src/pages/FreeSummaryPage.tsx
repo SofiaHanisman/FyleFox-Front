@@ -1,11 +1,10 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { Link as RouterLink } from 'react-router'
+import { Link as RouterLink, useSearchParams } from 'react-router'
 import { Alert, Box, Button, CircularProgress, Container, IconButton, Paper, Stack, Typography } from '@mui/material'
 import {
   ArrowLeft,
   ArrowRight,
   Camera,
-  CircleHelp,
   ClipboardCheck,
   Columns3,
   FileText,
@@ -13,15 +12,22 @@ import {
   Image,
   Lock,
   Mail,
+  Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react'
 
 import { Logo } from '../features/auth/components/AuthLayout'
+import { PLAN_CATALOG, PRICE_NOTE } from '../features/plans/catalog'
 import { usePlan } from '../features/plans/hooks'
-import { getQuoteSummary, type QuoteSummary } from '../features/quotes/api'
+import { getQuoteSummary, recheckQuoteSummary, type CorrectableField, type QuoteCorrection, type QuoteSummary, type QuoteSummaryQuote } from '../features/quotes/api'
+import { ActionCentre } from '../features/quotes/components/ActionCentre'
+import { TraderCheck } from '../features/quotes/components/TraderCheck'
+import { CorrectDetailsDialog } from '../features/quotes/components/CorrectDetailsDialog'
+import { DEMO_SUMMARY } from '../features/quotes/demoSummary'
 import { getErrorMessage } from '../lib/api'
 import { tokens } from '../theme'
 
@@ -34,27 +40,33 @@ const steps = ['Drop in quotes', 'Free summary', 'Take action']
 
 const cardShadow = '0 24px 60px rgba(89, 54, 25, 0.08)'
 
-type SummaryCell = { text: string; strong?: string; flag?: boolean; muted?: boolean; badge?: 'included' | 'not_included'; note?: string }
+type SummaryCell = { text: string; strong?: string; flag?: boolean; muted?: boolean; badge?: 'included' | 'not_included'; note?: string; edited?: boolean }
 
 const scopeLabels = { included: 'Included', missing: 'Missing', not_mentioned: 'Not mentioned', extra_cost: 'Extra cost' }
 const priceLabels = { within_range: 'Within typical range', looks_low: 'Looks low', looks_high: 'Looks high', unclear: 'Unclear' }
 const formatMoney = (value: number | null) => value === null ? 'Not stated' : new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
 
-const TOOLS = [
-  { title: 'Ask for clarification', desc: 'Tick the questions, we write the message and send it from here.', Icon: CircleHelp },
-  { title: 'Negotiate a better price', desc: 'A plan backed by the UK price check, plus a ready message.', Icon: HandCoins },
-  { title: 'Compare line by line', desc: 'Every item side by side, with typical UK prices.', Icon: Columns3 },
-  { title: 'Check the traders', desc: 'Gas Safe, Companies House, trade bodies and quote details.', Icon: ShieldCheck },
-]
+const QUOTE_AI_PLAN = PLAN_CATALOG.find((plan) => plan.id === 'quote_check')!
+const PROJECT_PASS_PLAN = PLAN_CATALOG.find((plan) => plan.id === 'project_pass')!
 
-const EXTRAS = [
-  { title: 'Unlimited re-checks', desc: 'Add another quote or a revised one — free' },
-  { title: 'Replies read for you', desc: 'We check traders actually answered' },
-  { title: 'Before-you-sign pack', desc: 'Agreed scope, payment plan, terms checklist' },
-  { title: 'Money-back promise', desc: 'Nothing worth asking or saving? Full refund' },
+// Mirrors the QuoteAI points in features/plans/catalog.ts.
+const QUOTE_AI_FEATURES = [
+  { title: 'Up to 4 quotes', desc: 'Upload photos, PDFs or emails — up to 4 documents at once.', Icon: Upload },
+  { title: 'Line-by-line comparison', desc: 'Every item side by side, grouped into categories.', Icon: Columns3 },
+  { title: 'Clarify & negotiate', desc: 'AI emails written for you, ready to send in one click.', Icon: HandCoins },
+  { title: 'Trader checks', desc: 'Gas Safe, Companies House and trade body checks (live data source pending).', Icon: ShieldCheck },
+  { title: 'Unlimited re-checks', desc: 'Re-check revised quotes as often as you need.', Icon: RefreshCw },
 ]
 
 const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`
+
+function EditedTag() {
+  return (
+    <Box component="span" sx={{ display: 'inline-block', ml: 0.75, px: 0.75, py: 0.1, borderRadius: '4px', bgcolor: '#E0E7FF', color: '#3730A3', fontSize: 11, fontWeight: 700, verticalAlign: 'middle' }}>
+      Edited
+    </Box>
+  )
+}
 
 function SummaryValue({ cell }: { cell: SummaryCell }) {
   if (cell.badge) {
@@ -97,15 +109,28 @@ function isSupportedFile(file: File) {
 
 export function FreeSummaryPage() {
   const { data: plan } = usePlan()
-  const maxFiles = plan?.entitlements.quoteAi ? MAX_FILES_QUOTE_AI : MAX_FILES_FREE
+  const hasQuoteAi = !!plan?.entitlements.quoteAi
+  const hasProjectDashboard = !!plan?.entitlements.projectDashboard
+  const maxFiles = hasQuoteAi ? MAX_FILES_QUOTE_AI : MAX_FILES_FREE
   const fileInput = useRef<HTMLInputElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [summary, setSummary] = useState<QuoteSummary | null>(null)
-  const [phase, setPhase] = useState<'upload' | 'summary'>('upload')
+  // Development only: /free-summary?demo loads sample data without calling the AI.
+  // ?demo shows the Action Centre unlocked, ?demo=locked shows the free-plan preview.
+  const [searchParams] = useSearchParams()
+  const demo = import.meta.env.DEV ? searchParams.get('demo') : null
+  const actionCentreUnlocked = demo !== null ? demo !== 'locked' : hasQuoteAi
+  const [summary, setSummary] = useState<QuoteSummary | null>(demo !== null ? DEMO_SUMMARY : null)
+  const [phase, setPhase] = useState<'upload' | 'summary'>(demo !== null ? 'summary' : 'upload')
+  // Details the user corrected by hand, and whether the AI-written parts are now out of date.
+  const [corrections, setCorrections] = useState<QuoteCorrection[]>([])
+  const [needsRecheck, setNeedsRecheck] = useState(false)
+  const [rechecking, setRechecking] = useState(false)
+  const [recheckError, setRecheckError] = useState('')
+  const [editingLabel, setEditingLabel] = useState<string | null>(null)
   const activeStep = phase === 'upload' ? 0 : 1
 
   const addFiles = (selectedFiles: FileList | File[]) => {
@@ -169,6 +194,9 @@ export function FreeSummaryPage() {
       }
       result.quotes.sort((first, second) => first.label.localeCompare(second.label))
       setSummary(result)
+      setCorrections([])
+      setNeedsRecheck(false)
+      setRecheckError('')
       setPhase('summary')
     } catch (requestError) {
       setError(requestError instanceof Error && !('isAxiosError' in requestError)
@@ -179,6 +207,36 @@ export function FreeSummaryPage() {
     }
   }
 
+  const isEdited = (label: string, field: CorrectableField, item?: string) =>
+    corrections.some((correction) => correction.label === label && correction.field === field && (item === undefined || correction.item === item))
+
+  const saveCorrections = (updated: QuoteSummaryQuote, added: QuoteCorrection[]) => {
+    setSummary((current) => current && { ...current, quotes: current.quotes.map((quote) => quote.label === updated.label ? updated : quote) })
+    setCorrections((current) => [
+      ...current.filter((existing) => !added.some((next) => next.label === existing.label && next.field === existing.field && next.item === existing.item)),
+      ...added,
+    ])
+    setNeedsRecheck(true)
+    setRecheckError('')
+    setEditingLabel(null)
+  }
+
+  const recheck = async () => {
+    if (!summary || rechecking || corrections.length === 0) return
+    setRechecking(true)
+    setRecheckError('')
+    try {
+      const result = await recheckQuoteSummary(summary, corrections)
+      result.quotes.sort((first, second) => first.label.localeCompare(second.label))
+      setSummary(result)
+      setNeedsRecheck(false)
+    } catch (requestError) {
+      setRecheckError(getErrorMessage(requestError, 'Could not re-check the quotes. Please try again.'))
+    } finally {
+      setRechecking(false)
+    }
+  }
+
   const scopeItems = [...new Set(summary?.quotes.flatMap((quote) => quote.scope.map((item) => item.item)) ?? [])]
   const pricedQuotes = summary?.quotes.filter((quote) => quote.quoted_total !== null) ?? []
   const priceRange = summary?.price_range
@@ -186,16 +244,17 @@ export function FreeSummaryPage() {
   const chartLow = priceValues.length ? Math.min(...priceValues) : 0
   const chartHigh = priceValues.length ? Math.max(...priceValues, chartLow + 1) : 1
   const summaryRows: { label: string; values: SummaryCell[] }[] = summary ? [
-    { label: 'Quoted total', values: summary.quotes.map((quote) => ({ text: formatMoney(quote.quoted_total) })) },
-    { label: 'VAT', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.vat_conflict ? 'Conflicting statements' : quote.vat_included === null ? 'Not stated or unclear' : quote.vat_included ? 'Included' : 'Not included', badge: quote.vat_included === null || quote.audit_facts?.vat_conflict ? undefined : quote.vat_included ? 'included' : 'not_included' })) },
-    { label: 'UK price check', values: summary.quotes.map((quote) => ({ strong: priceLabels[quote.price_check.verdict], text: quote.price_check.note ? ` — ${quote.price_check.note}` : '', flag: false })) },
+    { label: 'Quoted total', values: summary.quotes.map((quote) => ({ text: formatMoney(quote.quoted_total), edited: isEdited(quote.label, 'quoted_total') })) },
+    { label: 'VAT', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.vat_conflict ? 'Conflicting statements' : quote.vat_included === null ? 'Not stated or unclear' : quote.vat_included ? 'Included' : 'Not included', badge: quote.vat_included === null || quote.audit_facts?.vat_conflict ? undefined : quote.vat_included ? 'included' : 'not_included', edited: isEdited(quote.label, 'vat_included') })) },
+    { label: 'UK price check (simulated)', values: summary.quotes.map((quote) => ({ strong: priceLabels[quote.price_check.verdict], text: quote.price_check.note ? ` — ${quote.price_check.note}` : '', flag: false })) },
     ...scopeItems.map((item) => ({ label: item, values: summary.quotes.map((quote) => {
       const scope = quote.scope.find((entry) => entry.item === item)
-      if (scope?.status === 'included') return { text: scopeLabels.included, badge: 'included' as const, note: scope.note ?? undefined }
-      return { text: scope ? `${scopeLabels[scope.status]}${scope.note ? ` — ${scope.note}` : ''}` : 'Not mentioned', flag: scope?.status === 'missing' || scope?.status === 'extra_cost' }
+      const edited = isEdited(quote.label, 'scope', item)
+      if (scope?.status === 'included') return { text: scopeLabels.included, badge: 'included' as const, note: scope.note ?? undefined, edited }
+      return { text: scope ? `${scopeLabels[scope.status]}${scope.note ? ` — ${scope.note}` : ''}` : 'Not mentioned', flag: scope?.status === 'missing' || scope?.status === 'extra_cost', edited }
     }) })),
-    { label: 'Warranty', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.warranty_conflict ? 'Conflicting statements' : quote.warranty ?? 'Not stated or unclear' })) },
-    { label: 'Deposit', values: summary.quotes.map((quote) => ({ text: `${quote.deposit_percent === null ? 'Not stated' : `${quote.deposit_percent}%`}${quote.deposit_note ? ` — ${quote.deposit_note}` : ''}` })) },
+    { label: 'Warranty', values: summary.quotes.map((quote) => ({ text: quote.audit_facts?.warranty_conflict ? 'Conflicting statements' : quote.warranty ?? 'Not stated or unclear', edited: isEdited(quote.label, 'warranty') })) },
+    { label: 'Deposit', values: summary.quotes.map((quote) => ({ text: `${quote.deposit_percent === null ? 'Not stated' : `${quote.deposit_percent}%`}${quote.deposit_note ? ` — ${quote.deposit_note}` : ''}`, edited: isEdited(quote.label, 'deposit_percent') })) },
     { label: 'Priced line items', values: summary.quotes.map((quote) => ({ text: quote.line_item_count === null ? 'Not verified' : `${quote.line_item_count} (AI-extracted)` })) },
   ] : []
 
@@ -437,6 +496,32 @@ export function FreeSummaryPage() {
 
           {phase === 'summary' && summary && (
             <Stack spacing={{ xs: 2.5, md: 3 }}>
+              {demo !== null && (
+                <Alert severity="warning" sx={{ py: 0 }}>
+                  Demo data (development only) — no quotes were uploaded and the AI was not called.
+                </Alert>
+              )}
+              {needsRecheck ? (
+                <Alert
+                  severity="warning"
+                  role="status"
+                  action={(
+                    <Button color="inherit" size="small" startIcon={rechecking ? <CircularProgress size={14} color="inherit" /> : <RefreshCw size={14} />} onClick={() => { void recheck() }} disabled={rechecking} sx={{ whiteSpace: 'nowrap' }}>
+                      {rechecking ? 'Re-checking…' : 'Re-check with my corrections'}
+                    </Button>
+                  )}
+                >
+                  You corrected some details. The table is up to date, but the price check, notes, issues and questions were written before your corrections.
+                </Alert>
+              ) : corrections.length > 0 ? (
+                <Alert severity="success" role="status" sx={{ py: 0 }}>Re-checked with your corrections. Values you entered are marked “Edited”.</Alert>
+              ) : summary.quotes.some((quote) => quote.is_quote && (quote.quoted_total === null || quote.vat_included === null || quote.deposit_percent === null || !quote.audit_facts?.line_items_complete)) && (
+                <Alert severity="info" sx={{ py: 0 }}>
+                  Some details are missing or couldn't be read clearly. If your quote shows them, use “Correct details” under the quote's name to fill them in.
+                </Alert>
+              )}
+              {recheckError && <Alert severity="error" role="alert" sx={{ py: 0 }}>{recheckError}</Alert>}
+
               {/* Free summary table */}
               <Paper
                 component="section"
@@ -478,6 +563,19 @@ export function FreeSummaryPage() {
                             <Typography component="span" sx={{ display: 'block', fontSize: 14.5, fontWeight: 750 }}>Quote {quote.label}{quote.trader_name ? ` · ${quote.trader_name}` : ''}</Typography>
                             <Typography component="span" sx={{ display: 'block', color: tokens.muted, fontSize: 11.5, fontWeight: 500, overflowWrap: 'anywhere' }}>{quote.file_name}</Typography>
                             {!quote.is_quote && <Typography component="span" sx={{ display: 'block', color: tokens.orangeDark, fontSize: 11.5 }}>Not a property-work quote</Typography>}
+                            {isEdited(quote.label, 'trader_name') && <EditedTag />}
+                            {quote.is_quote && (
+                              <Button
+                                size="small"
+                                startIcon={<Pencil size={14} />}
+                                onClick={() => setEditingLabel(quote.label)}
+                                disabled={rechecking}
+                                aria-label={`Correct details for Quote ${quote.label}`}
+                                sx={{ mt: 0.5, ml: -1, minHeight: 32, py: 0.25, fontSize: 13 }}
+                              >
+                                Correct details
+                              </Button>
+                            )}
                           </Box>
                         ))}
                       </Box>
@@ -491,6 +589,7 @@ export function FreeSummaryPage() {
                           {summary.quotes.map((quote, index) => (
                             <Box component="td" key={`${row.label}-${quote.label}`} sx={{ p: '13px 16px', color: tokens.body, verticalAlign: 'top' }}>
                               <SummaryValue cell={row.values[index]} />
+                              {row.values[index]?.edited && <EditedTag />}
                             </Box>
                           ))}
                         </Box>
@@ -531,7 +630,11 @@ export function FreeSummaryPage() {
               <Paper component="section" variant="outlined" aria-labelledby="price-check-title" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
                 <Stack spacing={1.5}>
                   <Typography id="price-check-title" component="h2" sx={{ fontSize: 18, fontWeight: 750 }}>UK price check</Typography>
-                  <Typography sx={{ color: tokens.body, fontWeight: 700 }}>Estimated typical range: {formatMoney(summary.price_range.typical_low)}–{formatMoney(summary.price_range.typical_high)}</Typography>
+                  <Alert severity="warning" sx={{ py: 0 }}>
+                    <strong>Prototype — simulated benchmark.</strong> These UK prices are AI-generated estimates, not real market data.
+                    Benchmarks will later be sourced from BCIS (Building Cost Information Service) data and anonymised quotes collected from our users.
+                  </Alert>
+                  <Typography sx={{ color: tokens.body, fontWeight: 700 }}>Simulated typical range: {formatMoney(summary.price_range.typical_low)}–{formatMoney(summary.price_range.typical_high)}</Typography>
                   <Box aria-label="Price comparison scale">
                     <Stack spacing={1.5}>
                       {pricedQuotes.length > 0 ? pricedQuotes.map((quote) => (
@@ -561,7 +664,7 @@ export function FreeSummaryPage() {
                     </Stack>
                   </Box>
                   <Typography sx={{ color: tokens.muted, fontSize: 12, lineHeight: 1.5 }}>
-                    {summary.price_range.basis} This is an AI estimate, not a valuation.
+                    {summary.price_range.basis} Simulated for this prototype — not a valuation and not based on real price data.
                   </Typography>
                 </Stack>
               </Paper>
@@ -583,6 +686,19 @@ export function FreeSummaryPage() {
                 </Stack>
               </Paper>
 
+              <ActionCentre summary={summary} unlocked={actionCentreUnlocked} />
+              <TraderCheck unlocked={actionCentreUnlocked}
+                traders={summary.quotes.map((quote) => ({ label: `Quote ${quote.label}`, name: quote.trader_name }))} />
+
+              {editingLabel && summary.quotes.some((quote) => quote.label === editingLabel) && (
+                <CorrectDetailsDialog
+                  quote={summary.quotes.find((quote) => quote.label === editingLabel)!}
+                  scopeItems={scopeItems}
+                  onClose={() => setEditingLabel(null)}
+                  onSave={saveCorrections}
+                />
+              )}
+
               {/* What next */}
               <Stack component="section" aria-labelledby="next-title" spacing={2}>
                 <Stack spacing={0.5}>
@@ -594,89 +710,85 @@ export function FreeSummaryPage() {
                   </Typography>
                 </Stack>
 
-                {/* Bundle: Quote Check & Trader Check */}
+                {/* Plan: QuoteAI */}
                 <Paper variant="outlined" sx={{ borderRadius: '16px', borderWidth: 2, borderColor: tokens.orange, p: { xs: 2, sm: 3 }, boxShadow: cardShadow }}>
                   <Stack spacing={2}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1.5 }}>
                       <Stack spacing={0.25}>
                         <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                          Quote Check &amp; Trader Check
+                          {QUOTE_AI_PLAN.name} · {QUOTE_AI_PLAN.period}
                         </Typography>
                         <Typography component="h3" sx={{ fontSize: { xs: 17, sm: 20 }, fontWeight: 750, lineHeight: 1.3 }}>
-                          £6.99 unlocks all 4 tools — one payment, money-back promise
+                          {QUOTE_AI_PLAN.price} — {QUOTE_AI_PLAN.summary.toLowerCase()} No subscription.
                         </Typography>
                       </Stack>
-                      <Button component={RouterLink} to="/pricing" variant="contained" endIcon={<ArrowRight size={18} />} sx={{ flexShrink: 0 }}>
-                        Unlock all 4 for £6.99
-                      </Button>
+                      {hasQuoteAi ? (
+                        <Box sx={{ flexShrink: 0, border: `1.5px solid ${tokens.orange}`, color: tokens.orangeDark, borderRadius: '999px', px: 1.5, py: 0.75, fontSize: 13, fontWeight: 700 }}>
+                          Active on your account
+                        </Box>
+                      ) : (
+                        <Button component={RouterLink} to="/pricing" variant="contained" endIcon={<ArrowRight size={18} />} sx={{ flexShrink: 0 }}>
+                          Get {QUOTE_AI_PLAN.name} for {QUOTE_AI_PLAN.price}
+                        </Button>
+                      )}
                     </Stack>
 
-                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5 }}>
-                      {TOOLS.map(({ title, desc, Icon }) => (
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(5, minmax(0, 1fr))' }, gap: 1.5 }}>
+                      {QUOTE_AI_FEATURES.map(({ title, desc, Icon }) => (
                         <Box key={title} sx={{ border: `1px solid ${tokens.border}`, borderRadius: '12px', p: 2, bgcolor: tokens.white, display: 'flex', flexDirection: 'column', gap: 1 }}>
                           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
                             <Box sx={{ width: 36, height: 36, borderRadius: '50%', bgcolor: tokens.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               <Icon size={18} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
                             </Box>
-                            <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: tokens.muted }}>
-                              <Lock size={12} aria-hidden="true" />
-                              <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Locked</Typography>
-                            </Stack>
+                            {!hasQuoteAi && (
+                              <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', color: tokens.muted }}>
+                                <Lock size={12} aria-hidden="true" />
+                                <Typography sx={{ fontSize: 11, fontWeight: 700 }}>Locked</Typography>
+                              </Stack>
+                            )}
                           </Stack>
                           <Typography sx={{ fontSize: 15, fontWeight: 750 }}>{title}</Typography>
                           <Typography sx={{ color: tokens.body, fontSize: 13.5, lineHeight: 1.45 }}>{desc}</Typography>
                         </Box>
                       ))}
                     </Box>
-
-                    <Stack spacing={1.25} sx={{ borderTop: `1px solid ${tokens.border}`, pt: 2 }}>
-                      <Typography sx={{ color: tokens.muted, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                        Also included for 30 days
-                      </Typography>
-                      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.25 }}>
-                        {EXTRAS.map((extra) => (
-                          <Box key={extra.title} sx={{ bgcolor: tokens.cream, borderRadius: '10px', p: '12px 14px' }}>
-                            <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>{extra.title}</Typography>
-                            <Typography sx={{ color: tokens.body, fontSize: 13 }}>{extra.desc}</Typography>
-                          </Box>
-                        ))}
-                      </Box>
-                    </Stack>
                   </Stack>
                 </Paper>
 
-                {/* Bundle: Project Pass */}
+                {/* Plan: Project Pass */}
                 <Paper variant="outlined" sx={{ borderRadius: '16px', p: { xs: 2, sm: 3 }, bgcolor: tokens.white, boxShadow: cardShadow }}>
                   <Stack spacing={2}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1.5 }}>
                       <Stack spacing={0.25}>
                         <Typography sx={{ color: tokens.orange, fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                          Project Pass · 3 months
+                          {PROJECT_PASS_PLAN.name} · {PROJECT_PASS_PLAN.price}{PROJECT_PASS_PLAN.period}
                         </Typography>
                         <Typography component="h3" sx={{ fontSize: { xs: 17, sm: 20 }, fontWeight: 750, lineHeight: 1.3 }}>
-                          £14.99 — all 4 tools above, plus tracking until the final invoice
+                          Going ahead? Everything in {QUOTE_AI_PLAN.name}, plus support until the final invoice
                         </Typography>
-                        <Typography sx={{ color: tokens.body, fontSize: 14 }}>
-                          Includes your own project dashboard: progress, messages, documents and reminders.
-                        </Typography>
+                        <Typography sx={{ color: tokens.body, fontSize: 14 }}>{PROJECT_PASS_PLAN.audience}.</Typography>
                       </Stack>
-                      <Button component={RouterLink} to="/pricing" variant="outlined" sx={{ flexShrink: 0 }}>
-                        Get Project Pass
-                      </Button>
+                      {hasProjectDashboard ? (
+                        <Button component={RouterLink} to="/overview" variant="outlined" endIcon={<ArrowRight size={18} />} sx={{ flexShrink: 0 }}>
+                          Open project dashboard
+                        </Button>
+                      ) : (
+                        <Button component={RouterLink} to="/pricing" variant="outlined" sx={{ flexShrink: 0 }}>
+                          Get {PROJECT_PASS_PLAN.name}
+                        </Button>
+                      )}
                     </Stack>
-                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', border: `1px solid ${tokens.border}`, borderRadius: '12px', p: 2 }}>
-                      <Box sx={{ width: 36, height: 36, flexShrink: 0, borderRadius: '50%', bgcolor: tokens.orangeSoft, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <ClipboardCheck size={18} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
-                      </Box>
-                      <Stack spacing={0.25}>
-                        <Typography sx={{ fontSize: 15, fontWeight: 750 }}>Track the job &amp; check the invoice</Typography>
-                        <Typography sx={{ color: tokens.body, fontSize: 13.5, lineHeight: 1.45 }}>
-                          Log agreed changes, get reminders, and we check the final bill before you pay.
-                        </Typography>
-                      </Stack>
-                    </Stack>
+                    <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
+                      {PROJECT_PASS_PLAN.points.filter((point) => point !== 'Everything above').map((point) => (
+                        <Stack component="li" key={point} direction="row" spacing={1.25} sx={{ alignItems: 'center', bgcolor: tokens.cream, borderRadius: '10px', p: '10px 14px' }}>
+                          <ClipboardCheck size={16} strokeWidth={1.8} color={tokens.orangeDark} aria-hidden="true" />
+                          <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{point}</Typography>
+                        </Stack>
+                      ))}
+                    </Box>
                   </Stack>
                 </Paper>
+                <Typography sx={{ color: tokens.muted, fontSize: 12 }}>{PRICE_NOTE}</Typography>
               </Stack>
 
               <Button

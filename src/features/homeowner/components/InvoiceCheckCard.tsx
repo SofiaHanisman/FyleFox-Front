@@ -8,9 +8,16 @@ import { tokens } from '../../../theme'
 import type { Project } from '../api'
 import { useProjectActions } from '../hooks'
 import { SectionCard } from './SectionCard'
-import { InvoicePriceComparison } from './InvoicePriceComparison'
+import { InvoiceReviewDetails } from './InvoiceReviewDetails'
 
-const invoiceMoney = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+function reviewHeadline(review: Project['invoices'][number]): string {
+  const query = review.analysis.comparison?.rows.filter((row) => row.status === 'over' || row.status === 'not_agreed').length ?? 0
+  const misread = review.analysis.read_check?.status === 'inconsistent'
+  const parts = [query ? `${query} ${query === 1 ? 'charge' : 'charges'} to query` : '',
+    review.analysis.findings.length ? `${review.analysis.findings.length} ${review.analysis.findings.length === 1 ? 'issue' : 'issues'}` : '',
+    misread ? 'check amounts' : '']
+  return parts.filter(Boolean).join(' · ') || 'Nothing flagged'
+}
 
 export function InvoiceCheckCard({ project }: { project: Project }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -44,7 +51,7 @@ export function InvoiceCheckCard({ project }: { project: Project }) {
   return (
     <SectionCard eyebrow="Check before you pay" title="Got the final invoice?" highlight>
       <Typography sx={{ fontSize: 14, lineHeight: 1.5, color: tokens.body }}>
-        Upload your invoice for review against the saved quote and agreed changes.
+        Upload your invoice to compare it line by line with your final quote: the accepted quote plus agreed changes.
       </Typography>
 
       <Box
@@ -58,10 +65,12 @@ export function InvoiceCheckCard({ project }: { project: Project }) {
           border: `2px dashed ${dragging ? tokens.orange : tokens.orangeBright}`,
           bgcolor: dragging ? tokens.orangeSoft : tokens.cream,
           borderRadius: '12px',
-          p: 3,
+          p: project.invoices.length ? 1.5 : 3,
           textAlign: 'center',
           display: 'flex',
-          flexDirection: 'column',
+          flexDirection: project.invoices.length ? 'row' : 'column',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
           alignItems: 'center',
           gap: 1.5,
           transition: 'background-color .15s',
@@ -100,37 +109,11 @@ export function InvoiceCheckCard({ project }: { project: Project }) {
           <AccordionSummary expandIcon={<ChevronDown size={18} />}>
             <Stack sx={{ minWidth: 0 }}>
               <Typography sx={{ fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere' }}>{review.fileName}</Typography>
-              <Typography sx={{ fontSize: 12, color: tokens.muted }}>{formatDate(review.createdAt)} · {review.analysis.findings.length} {review.analysis.findings.length === 1 ? 'issue' : 'issues'} to review</Typography>
+              <Typography sx={{ fontSize: 12, color: tokens.muted }}>{formatDate(review.createdAt)} · {reviewHeadline(review)}</Typography>
             </Stack>
           </AccordionSummary>
           <AccordionDetails sx={{ px: 0 }}>
-            <Stack spacing={1.5}>
-              <Box sx={{ borderBlock: '1px solid #FECACA', bgcolor: '#FEF2F2', py: 2, px: 1.5 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 700, color: '#991B1B' }}>Amount to pay</Typography>
-                <Typography aria-label="Amount to pay" sx={{ fontSize: review.analysis.currency === 'GBP' && review.analysis.amount_due_pence !== null ? { xs: 34, sm: 44 } : 20, fontWeight: 800, color: '#B91C1C', lineHeight: 1.2, letterSpacing: 0, overflowWrap: 'anywhere', mt: 0.5 }}>
-                  {review.analysis.currency !== 'GBP' ? 'Currency unconfirmed' : review.analysis.amount_due_pence === null ? 'Not stated' : invoiceMoney.format(review.analysis.amount_due_pence / 100)}
-                </Typography>
-                {review.analysis.due_on && <Typography sx={{ fontSize: 12, color: '#991B1B', mt: 0.75 }}>Due {formatDate(review.analysis.due_on)}</Typography>}
-              </Box>
-              {review.analysis.currency === 'GBP' && <Typography sx={{ fontSize: 13, color: tokens.muted }}>
-                Full invoice total: {review.analysis.total_pence === null ? 'Not stated' : invoiceMoney.format(review.analysis.total_pence / 100)}
-              </Typography>}
-              <Typography sx={{ fontSize: 14 }}>{review.analysis.summary}</Typography>
-              <InvoicePriceComparison projectId={project.id} review={review} />
-              {review.analysis.findings.map((finding, index) => (
-                <Alert severity="warning" key={index}>
-                  <strong>{finding.title}</strong><br />{finding.detail}
-                  <Typography sx={{ fontSize: 12, mt: 0.5 }}>Evidence: {finding.evidence}</Typography>
-                </Alert>
-              ))}
-              {review.analysis.line_items.map((line, index) => (
-                <Stack key={index} direction="row" spacing={2} sx={{ justifyContent: 'space-between', fontSize: 14 }}>
-                  <Typography sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>{line.description}</Typography>
-                  <Typography sx={{ fontSize: 14, whiteSpace: 'nowrap' }}>{line.total_pence === null || review.analysis.currency !== 'GBP' ? 'Not confirmed' : invoiceMoney.format(line.total_pence / 100)}</Typography>
-                </Stack>
-              ))}
-              <Alert severity="info">AI findings need human review and can miss errors. Check the original before paying. Original uploads are not retained.</Alert>
-            </Stack>
+            <InvoiceReviewDetails project={project} review={review} />
           </AccordionDetails>
         </Accordion>
       ))}

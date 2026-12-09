@@ -1,13 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { addChange, addPayment, checkInvoicePrice, createProject, fetchCurrentProject, startProject, submitInvoice, type AgreedChange, type InvoicePriceCheckRequest, type PaymentCreate, type Project } from './api'
+import { addChange, addPayment, checkInvoicePrice, correctInvoice, createProject, extractFinalQuote, fetchCurrentProject, fetchProject, fetchProjects, finishProject, startProject, submitInvoice, updateFinalQuote, type AgreedChange, type InvoiceCorrection, type InvoicePriceCheckRequest, type PaymentCreate, type Project, type QuoteLineInput } from './api'
 
 export const projectKeys = {
   current: ['projects', 'current'] as const,
+  list: ['projects', 'list'] as const,
+  detail: (projectId: string) => ['projects', 'detail', projectId] as const,
 }
 
 export function useCurrentProject() {
   return useQuery({ queryKey: projectKeys.current, queryFn: fetchCurrentProject })
+}
+
+export function useProjects() {
+  return useQuery({ queryKey: projectKeys.list, queryFn: fetchProjects })
+}
+
+export function useProject(projectId: string) {
+  return useQuery({ queryKey: projectKeys.detail(projectId), queryFn: () => fetchProject(projectId) })
 }
 
 export function useCreateProject() {
@@ -21,8 +31,10 @@ export function useCreateProject() {
 export function useProjectActions(projectId: string) {
   const client = useQueryClient()
   const onSuccess = (project: Project) => {
-    client.setQueryData(projectKeys.current, project)
-    void client.invalidateQueries({ queryKey: projectKeys.current })
+    client.setQueryData(projectKeys.detail(project.id), project)
+    // Only replace the cached current job when this is it; past jobs can be edited from the jobs page.
+    if (client.getQueryData<Project | null>(projectKeys.current)?.id === project.id) client.setQueryData(projectKeys.current, project)
+    void client.invalidateQueries({ queryKey: ['projects'] })
     void client.invalidateQueries({ queryKey: ['landlord', 'overview'] })
   }
   const change = useMutation({ mutationFn: (data: Omit<AgreedChange, 'id'>) => addChange(projectId, data), onSuccess })
@@ -33,5 +45,13 @@ export function useProjectActions(projectId: string) {
     mutationFn: ({ invoiceId, request }: { invoiceId: string; request: InvoicePriceCheckRequest }) => checkInvoicePrice(projectId, invoiceId, request),
     onSuccess,
   })
-  return { change, payment, invoice, start, priceCheck }
+  const finalQuote = useMutation({ mutationFn: (lines: QuoteLineInput[]) => updateFinalQuote(projectId, lines), onSuccess })
+  // Reading a quote only prefills the editor, so it doesn't update the cached project.
+  const extractQuote = useMutation({ mutationFn: (file: File) => extractFinalQuote(projectId, file) })
+  const correction = useMutation({
+    mutationFn: ({ invoiceId, data }: { invoiceId: string; data: InvoiceCorrection }) => correctInvoice(projectId, invoiceId, data),
+    onSuccess,
+  })
+  const finish = useMutation({ mutationFn: () => finishProject(projectId), onSuccess })
+  return { change, payment, invoice, start, priceCheck, finalQuote, extractQuote, correction, finish }
 }

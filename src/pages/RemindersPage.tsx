@@ -4,6 +4,7 @@ import { AppShell } from '../components/AppShell'
 import { formatDate } from '../lib/format'
 import { tokens } from '../theme'
 import { useCurrentUser } from '../features/auth/hooks'
+import { ProjectPassGate } from '../features/homeowner/components/ProjectPassGate'
 import { useCurrentProject } from '../features/homeowner/hooks'
 import { useLandlordOverview } from '../features/landlord/hooks'
 
@@ -39,7 +40,7 @@ export function RemindersPage() {
     <AppShell>
       <Stack spacing={2.5}>
         <Typography variant="h1">Reminders</Typography>
-        {user?.account_type === 'landlord' ? <Landlord /> : <Homeowner />}
+        {user?.account_type === 'landlord' ? <Landlord /> : <ProjectPassGate feature="Reminders"><Homeowner /></ProjectPassGate>}
       </Stack>
     </AppShell>
   )

@@ -25,8 +25,8 @@ const homeownerPlans = [
     points: [
       'Up to 4 document upload',
       'Full line-by-line comparison and categorisation',
-      'AI clarification and negotiation messages written and sent in-app (email/SMS integration)',
-      'Trader checks (Gas Safe, Companies House, trade body)',
+      'AI clarification and negotiation emails, written for you and ready to send',
+      'Trader checks (Gas Safe, Companies House, trade body) · live data source pending',
       'Unlimited re-checks',
     ],
     action: 'Get QuoteAI',

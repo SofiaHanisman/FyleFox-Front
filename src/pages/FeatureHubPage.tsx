@@ -23,17 +23,17 @@ import { tokens } from '../theme'
 
 const features = [
   { title: 'Overview', description: 'Your jobs, activity and next steps', to: '/overview', primary: true, icon: LayoutDashboard },
-  { title: 'Properties', description: 'Homes and rental portfolio', to: '/properties', icon: House },
-  { title: 'Jobs & invoices', description: 'Track work and payments', to: '/quotes', icon: BriefcaseBusiness },
+  { title: 'Properties', description: 'Homes and rental portfolio', to: '/properties', icon: House, landlordOnly: true },
+  { title: 'Jobs & invoices', description: 'Current and past jobs, payments and invoice checks', to: '/jobs', icon: BriefcaseBusiness },
   { title: 'Quotes & comparison', description: 'Review and compare trader quotes', to: '/quotes', icon: ChartNoAxesCombined },
   { title: 'Messages', description: 'Conversations with traders', to: '/messages', icon: MessageCircle },
   { title: 'Documents', description: 'Quotes, invoices and receipts', to: '/documents', icon: Files },
   { title: 'Reminders', description: 'Upcoming tasks and due dates', to: '/reminders', icon: BellRing },
-  { title: 'Traders', description: 'Your contractors and trade history', to: '/traders', icon: Wrench },
-  { title: 'Compliance hub', description: 'Certificates and repair deadlines', to: '/compliance', icon: ShieldCheck },
-  { title: 'Tax & exports', description: 'Repair costs and records', to: '/tax', icon: ReceiptText },
+  { title: 'Traders', description: 'Your contractors and trade history', to: '/traders', icon: Wrench, landlordOnly: true },
+  { title: 'Compliance hub', description: 'Certificates and repair deadlines', to: '/compliance', icon: ShieldCheck, landlordOnly: true },
+  { title: 'Tax & exports', description: 'Repair costs and records', to: '/tax', icon: ReceiptText, landlordOnly: true },
   { title: 'Plans & billing', description: 'Compare plans and pricing', to: '/plans', icon: CreditCard },
-  { title: 'Start a project', description: 'Set up a new property job', to: '/projects/new', icon: Plus },
+  { title: 'Start a project', description: 'Set up a new job', to: '/projects/new', icon: Plus },
 ]
 
 export function FeatureHubPage() {
@@ -95,7 +95,7 @@ export function FeatureHubPage() {
           </Stack>
 
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 1.5 }}>
-            {features.map((feature) => (
+            {features.filter((feature) => !feature.landlordOnly || user?.account_type === 'landlord').map((feature) => (
               <Button
                 key={feature.title}
                 component={RouterLink}

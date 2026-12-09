@@ -41,3 +41,12 @@ export async function getQuoteSummary(files: File[]): Promise<QuoteSummary> {
   })
   return data
 }
+export type CorrectableField = 'trader_name' | 'quoted_total' | 'vat_included' | 'deposit_percent' | 'warranty' | 'scope'
+
+/** One value the user corrected by hand; the new value itself is already in the summary. */
+export type QuoteCorrection = { label: string; field: CorrectableField; item?: string }
+
+export async function recheckQuoteSummary(summary: QuoteSummary, corrections: QuoteCorrection[]): Promise<QuoteSummary> {
+  const { data } = await api.post<QuoteSummary>('/quotes/free-summary/recheck', { summary, corrections })
+  return data
+}

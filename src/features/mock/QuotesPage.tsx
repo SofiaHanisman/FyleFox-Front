@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link as RouterLink } from 'react-router'
-import { Alert, Button, Chip, Paper, Stack, TextField, Typography } from '@mui/material'
+import { Button, Paper, Stack, TextField, Typography } from '@mui/material'
 
 import { AppShell } from '../../components/AppShell'
 import { tokens } from '../../theme'
 import { usePlan } from '../plans/hooks'
+import { TraderCheck } from '../quotes/components/TraderCheck'
 import { DemoBanner } from './DemoBanner'
 
 const savedChecks = [
@@ -12,27 +13,15 @@ const savedChecks = [
   { id: 2, title: 'Bathroom renovation', quotes: 2, checked: '28 Nov 2026' },
 ]
 
-type Result = 'passed' | 'not_found' | 'missing_on_quote'
-const LABELS: Record<Result, { label: string; color: 'success' | 'error' | 'warning' }> = {
-  passed: { label: 'Found', color: 'success' }, not_found: { label: 'Not found', color: 'error' }, missing_on_quote: { label: 'Missing on quote', color: 'warning' },
-}
-
-// Fake lookup: any 8-digit number counts as found, so the flow can be shown without live registers.
-const lookup = (value: string): Result => (!value ? 'missing_on_quote' : /^\d{6,8}$/.test(value) ? 'passed' : 'not_found')
-
 export function QuotesPage() {
   const { data: plan } = usePlan()
   const enabled = !!plan?.entitlements.quoteAi
-  const [results, setResults] = useState<{ name: string; checks: [string, Result][] } | null>(null)
+  const [traderName, setTraderName] = useState('')
+  const [checked, setChecked] = useState<string | null>(null)
 
   const run = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    setResults({ name: String(form.get('name')), checks: [
-      ['Companies House', lookup(String(form.get('companyNumber')).trim())],
-      ['Gas Safe register', lookup(String(form.get('gasSafe')).trim())],
-      ['Trade body membership', lookup(String(form.get('tradeBody')).trim())],
-    ] })
+    setChecked(traderName.trim())
   }
 
   return (
@@ -58,29 +47,13 @@ export function QuotesPage() {
           {!enabled && <Typography sx={{ fontSize: 12, color: tokens.muted, mt: 1 }}>Unlimited re-checks come with QuoteAI.</Typography>}
         </Paper>
 
-        <Paper variant="outlined" sx={{ p: 2.5, borderRadius: '8px' }}>
-          <Typography component="h2" sx={{ fontSize: 18, fontWeight: 750, mb: 1 }}>Trader check</Typography>
-          <DemoBanner>Demo only: no real register is searched. Enter any 6 to 8 digit number to see a “found” result.</DemoBanner>
-          {!enabled && <Alert severity="warning" sx={{ mt: 1 }} action={<Button component={RouterLink} to="/plans" color="inherit" size="small">View plans</Button>}>Trader checks need QuoteAI or a higher plan.</Alert>}
-          <Stack component="form" onSubmit={run} spacing={1.5} sx={{ mt: 2, maxWidth: 480 }}>
-            <TextField required label="Trader name" name="name" disabled={!enabled} />
-            <TextField label="Companies House number" name="companyNumber" disabled={!enabled} />
-            <TextField label="Gas Safe number" name="gasSafe" disabled={!enabled} />
-            <TextField label="Trade body membership number" name="tradeBody" disabled={!enabled} />
-            <Button type="submit" variant="contained" disabled={!enabled} sx={{ alignSelf: 'flex-start' }}>Run checks (demo)</Button>
+        <TraderCheck unlocked={enabled} traders={checked ? [{ name: checked }] : []} emptyText="Enter a trader's name to get the register links.">
+          <Stack component="form" onSubmit={run} direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
+            <TextField required size="small" label="Trader or business name" value={traderName} disabled={!enabled}
+              onChange={(event) => setTraderName(event.target.value)} sx={{ minWidth: 280 }} slotProps={{ htmlInput: { maxLength: 200 } }} />
+            <Button type="submit" variant="outlined" disabled={!enabled || !traderName.trim()}>Check this trader</Button>
           </Stack>
-          {results && (
-            <Stack spacing={1} sx={{ mt: 2 }} aria-live="polite">
-              <Typography sx={{ fontWeight: 700 }}>{results.name}</Typography>
-              {results.checks.map(([name, result]) => (
-                <Stack key={name} direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-                  <Typography sx={{ width: 190, fontSize: 14 }}>{name}</Typography>
-                  <Chip size="small" color={LABELS[result].color} label={LABELS[result].label} />
-                </Stack>
-              ))}
-            </Stack>
-          )}
-        </Paper>
+        </TraderCheck>
       </Stack>
     </AppShell>
   )

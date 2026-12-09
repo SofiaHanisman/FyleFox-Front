@@ -20,6 +20,14 @@ export function RequireAuth() {
   return <Outlet />
 }
 
+/** Landlord-only pages: other signed-in accounts (homeowners) go to their own overview. */
+export function LandlordOnly() {
+  const { data: user, isPending } = useCurrentUser()
+  if (isPending) return <FullPageSpinner />
+  if (user?.account_type !== 'landlord') return <Navigate to="/overview" replace />
+  return <Outlet />
+}
+
 /** Login/register: signed-in users skip straight into the app. */
 export function GuestOnly() {
   const { data: user, isPending } = useCurrentUser()

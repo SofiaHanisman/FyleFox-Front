@@ -1,6 +1,7 @@
 import { Box, CircularProgress } from '@mui/material'
 
 import { useCurrentUser } from '../features/auth/hooks'
+import { ProjectPassGate } from '../features/homeowner/components/ProjectPassGate'
 import { HomeownerHomePage } from '../features/homeowner/pages/HomeownerHomePage'
 import { LandlordDashboardPage } from '../features/landlord/pages/LandlordDashboardPage'
 import { FeatureHubPage } from './FeatureHubPage'
@@ -18,5 +19,6 @@ export function HomePage() {
 export function OverviewPage() {
   const { data: user } = useCurrentUser()
   if (!user) return null
-  return user.account_type === 'homeowner' ? <HomeownerHomePage /> : <LandlordDashboardPage />
+  if (user.account_type !== 'homeowner') return <LandlordDashboardPage />
+  return <ProjectPassGate feature="The project dashboard" shell><HomeownerHomePage /></ProjectPassGate>
 }

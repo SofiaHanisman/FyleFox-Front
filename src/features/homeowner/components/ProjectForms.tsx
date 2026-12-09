@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { Play, Plus, Save } from 'lucide-react'
 
+import { ProjectPassGate } from './ProjectPassGate'
 import { AppShell } from '../../../components/AppShell'
 import { getErrorMessage } from '../../../lib/api'
 import type { AgreedChange, PaymentCreate, Project } from '../api'
@@ -73,7 +74,7 @@ export function ProjectCreateForm({ properties, onCreated, title = 'Start a proj
 }
 
 export function ProjectCreatePage() {
-  return <AppShell><ProjectCreateForm /></AppShell>
+  return <ProjectPassGate feature="Project tracking" shell><AppShell><ProjectCreateForm /></AppShell></ProjectPassGate>
 }
 
 export function StartWorkButton({ projectId }: { projectId: string }) {

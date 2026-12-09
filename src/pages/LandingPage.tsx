@@ -14,6 +14,7 @@ import {
 
 import { Logo } from '../features/auth/components/AuthLayout'
 import type { AccountType } from '../features/auth/api'
+import { PLAN_CATALOG, PRICE_NOTE } from '../features/plans/catalog'
 import { tokens } from '../theme'
 
 const tradeTypes = [
@@ -173,7 +174,7 @@ export function LandingPage() {
                 <Button component={RouterLink} to="/free-summary" variant="contained" size="large">Check a quote free</Button>
                 <Button href="#how-it-works" variant="outlined" size="large">See how it works</Button>
               </Stack>
-              <Typography sx={{ color: tokens.muted, fontSize: 13 }}>Free account · quote reports from £6.99</Typography>
+              <Typography sx={{ color: tokens.muted, fontSize: 13 }}>Free quote check · QuoteAI from £8.99 · no subscription needed</Typography>
             </Stack>
             <ReportPreview />
           </Box>
@@ -259,21 +260,49 @@ export function LandingPage() {
         <Box id="pricing" sx={{ bgcolor: '#F8F6F1', borderTop: '1px solid #EAE7E1', scrollMarginTop: 24 }}>
           <Container maxWidth="lg">
             <Box sx={{ py: { xs: 8, md: 10 } }}>
-              <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Straightforward pricing</Typography>
-              <Typography component="h2" sx={{ mt: 1.5, mb: 4, fontSize: { xs: 30, sm: 38 }, fontWeight: 700 }}>Start with the job in front of you.</Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, maxWidth: 820 }}>
-                {[
-                  { title: 'Quote Check', price: '£6.99', detail: 'A clear review for your next property job.', path: '/pricing', label: 'See all plans' },
-                  { title: 'Landlord plan', price: '£14.99 / month', detail: 'Keep jobs and documents organised across properties.', path: '/pricing#landlords', label: 'See landlord plans' },
-                ].map((plan) => (
-                  <Paper key={plan.title} variant="outlined" sx={{ p: 3, borderRadius: '6px', borderColor: '#DCD7CE' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{plan.title}</Typography>
-                    <Typography sx={{ mt: 1, fontSize: 28, fontWeight: 750 }}>{plan.price}</Typography>
-                    <Typography sx={{ mt: 0.75, mb: 2.5, color: tokens.body, fontSize: 14 }}>{plan.detail}</Typography>
-                    <Button component={RouterLink} to={plan.path} variant={plan.title === 'One quote report' ? 'contained' : 'outlined'}>{plan.label}</Button>
+              <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { md: 'flex-end' }, gap: 2, mb: 4 }}>
+                <Box>
+                  <Typography sx={{ color: tokens.orange, fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Straightforward pricing</Typography>
+                  <Typography component="h2" sx={{ mt: 1.5, fontSize: { xs: 30, sm: 38 }, fontWeight: 700 }}>Start with the job in front of you.</Typography>
+                </Box>
+                <ToggleButtonGroup exclusive size="small" value={accountType} aria-label="Show plans for"
+                  onChange={(_, value: AccountType | null) => value && setAccountType(value)}
+                  sx={{ alignSelf: { xs: 'flex-start', md: 'auto' }, border: '1px solid #CFC9BF', borderRadius: '6px', overflow: 'hidden', bgcolor: '#FFFFFF' }}>
+                  <ToggleButton value="homeowner" sx={{ px: 2, py: 1 }}>Homeowner plans</ToggleButton>
+                  <ToggleButton value="landlord" sx={{ px: 2, py: 1 }}>Landlord plans</ToggleButton>
+                </ToggleButtonGroup>
+              </Stack>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: `repeat(${landlord ? 4 : 3}, 1fr)` }, gap: 2 }}>
+                {PLAN_CATALOG.filter((plan) => plan.accounts.includes(accountType)).map((plan) => (
+                  <Paper key={plan.id} variant="outlined" sx={{ p: 3, borderRadius: '8px', display: 'flex', flexDirection: 'column',
+                    borderColor: plan.badge ? tokens.orange : '#DCD7CE', borderWidth: plan.badge ? 2 : 1, position: 'relative' }}>
+                    {plan.badge && (
+                      <Box sx={{ position: 'absolute', top: -12, left: 20, bgcolor: tokens.orange, color: '#FFFFFF', fontSize: 11, fontWeight: 800, px: 1.25, py: 0.25, borderRadius: '999px' }}>
+                        {plan.badge}
+                      </Box>
+                    )}
+                    <Typography sx={{ fontSize: 15, fontWeight: 750 }}>{plan.name}</Typography>
+                    <Stack direction="row" spacing={0.75} sx={{ mt: 1, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                      <Typography sx={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1 }}>{plan.price}</Typography>
+                      {plan.period && <Typography sx={{ fontSize: 13, color: tokens.muted }}>{plan.period}</Typography>}
+                    </Stack>
+                    <Typography sx={{ mt: 1, color: tokens.body, fontSize: 14, fontWeight: 600 }}>{plan.summary}</Typography>
+                    <Stack component="ul" spacing={0.75} sx={{ listStyle: 'none', p: 0, mt: 2, mb: 3, flex: 1 }}>
+                      {plan.points.slice(0, 4).map((point) => (
+                        <Typography component="li" key={point} sx={{ fontSize: 13, color: tokens.body, lineHeight: 1.45 }}>✓&nbsp; {point}</Typography>
+                      ))}
+                    </Stack>
+                    <Button component={RouterLink} to={plan.id === 'free' ? '/free-summary' : `/pricing${landlord ? '#landlords' : ''}`}
+                      variant={plan.badge ? 'contained' : 'outlined'}>
+                      {plan.id === 'free' ? 'Check a quote free' : `Choose ${plan.name}`}
+                    </Button>
                   </Paper>
                 ))}
               </Box>
+              <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ mt: 2.5, justifyContent: 'space-between', gap: 1 }}>
+                <Typography sx={{ fontSize: 13, color: tokens.muted }}>{PRICE_NOTE}</Typography>
+                <Link component={RouterLink} to="/pricing" sx={{ fontSize: 13, fontWeight: 600 }}>Compare all plan features</Link>
+              </Stack>
             </Box>
           </Container>
         </Box>
