@@ -17,6 +17,7 @@ import {
   TriangleAlert,
   Users,
   Wrench,
+  type LucideIcon,
 } from 'lucide-react'
 
 import { FoxLogo } from '../components/FoxLogo'
@@ -24,7 +25,16 @@ import { Logo } from '../features/auth/components/AuthLayout'
 import { useCurrentUser, useLogout } from '../features/auth/hooks'
 import { tokens } from '../theme'
 
-const propertyFeatures = [
+interface Feature {
+  title: string
+  description: string
+  to: string
+  icon: LucideIcon
+  primary?: boolean
+  landlordOnly?: boolean
+}
+
+const propertyFeatures: Feature[] = [
   { title: 'Overview', description: 'Your jobs, activity and next steps', to: '/overview', primary: true, icon: LayoutDashboard },
   { title: 'Properties', description: 'Homes and rental portfolio', to: '/properties', icon: House, landlordOnly: true },
   { title: 'Jobs & invoices', description: 'Current and past jobs, payments and invoice checks', to: '/jobs', icon: BriefcaseBusiness },
@@ -39,7 +49,7 @@ const propertyFeatures = [
   { title: 'Start a project', description: 'Set up a new job', to: '/projects/new', icon: Plus },
 ]
 
-const businessFeatures = [
+const businessFeatures: Feature[] = [
   { title: 'Overview', description: 'Documents processed, reviews and exceptions', to: '/overview', primary: true, icon: LayoutDashboard },
   { title: 'Supplier documents', description: 'Upload, search and review', to: '/business/documents', icon: Files },
   { title: 'Exceptions', description: 'Duplicates, gaps and mismatches to decide', to: '/business/exceptions', icon: TriangleAlert },

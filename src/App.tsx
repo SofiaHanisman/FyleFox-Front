@@ -4,16 +4,13 @@ import { GuestOnly, LandlordOnly, RequireAuth } from './features/auth/components
 import { LoginPage } from './features/auth/pages/LoginPage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
 import { ProjectCreatePage } from './features/homeowner/components/ProjectForms'
-<<<<<<< HEAD
 import { JobDetailPage, JobsPage } from './features/homeowner/pages/JobsPage'
-=======
 import { BusinessDashboardPage } from './features/business/pages/BusinessDashboardPage'
 import { DocumentReviewPage } from './features/business/pages/DocumentReviewPage'
 import { ExceptionsPage } from './features/business/pages/ExceptionsPage'
 import { PartnersPage } from './features/business/pages/PartnersPage'
 import { SupplierDocumentsPage } from './features/business/pages/SupplierDocumentsPage'
 import { WorkspaceSettingsPage } from './features/business/pages/WorkspaceSettingsPage'
->>>>>>> b0e924c3e0c057946fd7a9d0737f02587d68adf5
 import { CompliancePage } from './features/landlord/pages/CompliancePage'
 import { TaxPage } from './features/landlord/pages/TaxPage'
 import { TradersPage } from './features/landlord/pages/TradersPage'

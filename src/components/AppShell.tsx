@@ -14,6 +14,7 @@ import {
 } from '@mui/material'
 import {
   BellRing,
+  BriefcaseBusiness,
   Building2,
   ChartNoAxesCombined,
   CreditCard,
@@ -43,28 +44,14 @@ import { tokens } from '../theme'
 const DRAWER_WIDTH = 256
 const MOBILE_BAR_HEIGHT = 64
 
-<<<<<<< HEAD
-const NAV = [
-  { to: '/overview', label: 'Overview', end: true },
-  { to: '/jobs', label: 'Jobs & invoices' },
-  { to: '/messages', label: 'Messages', badge: 'messages' as const },
-  { to: '/quotes', label: 'Quotes & comparison' },
-  { to: '/documents', label: 'Documents' },
-  { to: '/reminders', label: 'Reminders' },
-  { to: '/compliance', label: 'Compliance hub', landlordOnly: true },
-  { to: '/traders', label: 'Traders', landlordOnly: true },
-  { to: '/tax', label: 'Tax & exports', landlordOnly: true },
-  { to: '/plans', label: 'Plans & billing' },
-]
-=======
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean }
 type NavGroup = { title?: string; items: NavItem[] }
->>>>>>> b0e924c3e0c057946fd7a9d0737f02587d68adf5
 
 const OVERVIEW: NavGroup = { items: [{ to: '/overview', label: 'Dashboard', icon: LayoutDashboard, end: true }] }
 const PROPERTY_WORK: NavGroup = {
   title: 'Jobs',
   items: [
+    { to: '/jobs', label: 'Jobs & invoices', icon: BriefcaseBusiness },
     { to: '/quotes', label: 'Quotes & comparison', icon: ChartNoAxesCombined },
     { to: '/documents', label: 'Documents', icon: Files },
     { to: '/messages', label: 'Messages', icon: MessageCircle },

@@ -3,6 +3,7 @@ import { Link as RouterLink } from 'react-router'
 import { CircleCheckBig, Plus, Wallet } from 'lucide-react'
 import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
 
+import { PageHeader } from '../../../components/PageLayout'
 import { getErrorMessage } from '../../../lib/api'
 import { formatDate, formatSignedPence } from '../../../lib/format'
 import { tokens } from '../../../theme'
@@ -54,22 +55,25 @@ export function ProjectDashboard({ project, before }: { project: Project; before
       <ProjectEntryDialog key={`${project.id}-${entryMode}`} projectId={project.id} mode={entryMode} onClose={() => setEntryMode(null)} />
       <Stack spacing={3}>
         {before}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'flex-end' } }}>
-          <Stack spacing={0.5}>
+        <PageHeader
+          eyebrow={finished ? 'Past job' : 'Current project'}
+          title={`${project.title}${project.location ? ` · ${project.location}` : ''}`}
+          subtitle={
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <Typography variant="h1">{project.title}{project.location ? ` · ${project.location}` : ''}</Typography>
               {finished && <Chip label="Finished" size="small" sx={{ fontWeight: 700 }} />}
+              <span>
+                {project.traderName ? `With ${project.traderName}` : 'Trader not recorded'} · {project.startedOn ? `started ${formatDate(project.startedOn)}` : 'Start date not set'} · {' '}
+                {project.completionDueOn ? `due to finish ${formatDate(project.completionDueOn)}` : 'Completion date not set'}
+              </span>
             </Stack>
-            <Typography sx={{ fontSize: 15, color: tokens.muted }}>
-              {project.traderName ? `With ${project.traderName}` : 'Trader not recorded'} · {project.startedOn ? `started ${formatDate(project.startedOn)}` : 'Start date not set'} · {' '}
-              {project.completionDueOn ? `due to finish ${formatDate(project.completionDueOn)}` : 'Completion date not set'}
-            </Typography>
-          </Stack>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            {!finished && <FinishJobButton project={project} />}
-            <Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>Record payment</Button>
-          </Stack>
-        </Stack>
+          }
+          actions={
+            <>
+              {!finished && <FinishJobButton project={project} />}
+              <Button variant="outlined" startIcon={<Wallet size={18} />} onClick={() => setEntryMode('payment')}>Record payment</Button>
+            </>
+          }
+        />
 
         {finished && (
           <Alert severity="info" action={<Button component={RouterLink} to="/jobs" color="inherit" size="small">All jobs</Button>}>
